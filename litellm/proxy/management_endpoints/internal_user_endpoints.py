@@ -1622,6 +1622,16 @@ async def bulk_user_update(
                 status_code=403,
                 detail="Only proxy admins can update all users at once.",
             )
+        if data.user_updates.password is not None:
+            raise HTTPException(
+                status_code=400,
+                detail={
+                    "error": (
+                        "Setting one password for all users is not supported. "
+                        "Use per-user updates via the 'users' list instead."
+                    )
+                },
+            )
         # Optimized path for updating all users directly in database
         all_users_in_db = await UserRepository(prisma_client).table.find_many(order={"created_at": "desc"})
 
