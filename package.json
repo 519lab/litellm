@@ -17,6 +17,7 @@
     "@isaacs/brace-expansion": "5.0.0",
     "@babel/traverse": "7.28.5",
     "braces": "3.0.3",
-    "test-exclude": "8.0.0"
+    "test-exclude": "8.0.0",
+    "cross-spawn": "7.1.0"
   }
 }
