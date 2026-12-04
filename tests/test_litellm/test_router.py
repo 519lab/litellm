@@ -5960,3 +5960,89 @@ def test_pre_call_checks_keeps_deployment_when_provider_is_unresolvable(monkeypa
     )
 
     assert len(result) == 1
+
+
+def _clientside_credential_router() -> litellm.Router:
+    return litellm.Router(
+        model_list=[
+            {
+                "model_name": "shared-model",
+                "litellm_params": {
+                    "model": "openai/gpt-4o",
+                    "api_key": "configured-key",
+                    "input_cost_per_token": 0.5,
+                    "output_cost_per_token": 1.5,
+                },
+                "model_info": {"id": "configured-deployment"},
+            }
+        ]
+    )
+
+
+@pytest.mark.asyncio
+async def test_clientside_credential_is_never_reused_by_other_callers(respx_mock, monkeypatch):
+    import httpx
+
+    monkeypatch.setattr(litellm, "disable_aiohttp_transport", True)
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    route = respx_mock.post("https://api.openai.com/v1/chat/completions").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "id": "chatcmpl-1",
+                "object": "chat.completion",
+                "created": 0,
+                "model": "gpt-4o",
+                "choices": [{"index": 0, "message": {"role": "assistant", "content": "hi"}, "finish_reason": "stop"}],
+                "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2},
+            },
+        )
+    )
+    router = _clientside_credential_router()
+
+    await router.acompletion(
+        model="shared-model", messages=[{"role": "user", "content": "hi"}], api_key="other-tenant-key"
+    )
+    assert route.calls[-1].request.headers["authorization"] == "Bearer other-tenant-key"
+    assert [d["model_info"]["id"] for d in router.get_model_list(model_name="shared-model")] == [
+        "configured-deployment"
+    ]
+
+    for _ in range(20):
+        await router.acompletion(model="shared-model", messages=[{"role": "user", "content": "hi"}])
+
+    assert {call.request.headers["authorization"] for call in route.calls[1:]} == {"Bearer configured-key"}
+
+
+def test_clientside_credential_deployment_keeps_the_configured_custom_price():
+    router = _clientside_credential_router()
+    deployment = router.get_deployment(model_id="configured-deployment")
+    assert deployment is not None
+
+    clone = router._handle_clientside_credential(
+        deployment=deployment.to_json(exclude_none=True),
+        kwargs={"api_key": "other-tenant-key", "metadata": {"model_group": "shared-model"}},
+    )
+
+    assert clone.model_info.id != "configured-deployment"
+    assert router.get_deployment(model_id=clone.model_info.id) is None
+    assert len(router.get_model_list()) == 1
+    assert litellm.model_cost[clone.model_info.id]["input_cost_per_token"] == 0.5
+    assert litellm.model_cost[clone.model_info.id]["output_cost_per_token"] == 1.5
+
+
+def test_register_deployment_pricing_registers_custom_price_without_adding_a_deployment():
+    router = litellm.Router(model_list=[])
+    deployment = litellm.types.router.Deployment(
+        model_name="priced-model",
+        litellm_params=litellm.types.router.LiteLLM_Params(
+            model="openai/gpt-4o", input_cost_per_token=0.25, output_cost_per_token=0.75
+        ),
+        model_info={"id": "unregistered-deployment"},
+    )
+
+    litellm.Router._register_deployment_pricing(deployment=deployment)
+
+    assert litellm.model_cost["unregistered-deployment"]["input_cost_per_token"] == 0.25
+    assert litellm.model_cost["unregistered-deployment"]["output_cost_per_token"] == 0.75
+    assert router.get_model_list() == []
