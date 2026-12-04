@@ -7155,13 +7155,14 @@ class TestPKCEStateCookieBinding:
 
 
 @pytest.mark.asyncio
-async def test_debug_sso_callback_renders_full_jwt_claims():
+async def test_debug_sso_callback_renders_full_jwt_claims(monkeypatch):
     """
     /sso/debug/callback should render the complete set of claims returned by the
     IdP — both the raw userinfo response and the decoded access-token JWT — in
     addition to the proxy-parsed OpenID fields. Bearer tokens must be stripped
     even if a non-conforming IdP places them in its userinfo response.
     """
+    monkeypatch.setenv("ENABLE_SSO_DEBUG", "true")
     from litellm.proxy.management_endpoints.ui_sso import debug_sso_callback
 
     mock_request = MagicMock(spec=Request)
@@ -7260,12 +7261,13 @@ async def test_debug_sso_callback_renders_full_jwt_claims():
 
 
 @pytest.mark.asyncio
-async def test_debug_sso_callback_handles_missing_raw_response():
+async def test_debug_sso_callback_handles_missing_raw_response(monkeypatch):
     """
     Microsoft and Google paths don't return a raw response or access-token
     payload. The debug endpoint must still render successfully with empty
     sections instead of crashing.
     """
+    monkeypatch.setenv("ENABLE_SSO_DEBUG", "true")
     from litellm.proxy.management_endpoints.ui_sso import debug_sso_callback
 
     mock_request = MagicMock(spec=Request)
@@ -7497,3 +7499,21 @@ async def test_auth_callback_without_oauth_error_proceeds_to_normal_flow():
 
     assert exc_info.value.status_code == 500
     assert "DB not connected" in str(exc_info.value.detail)
+
+
+@pytest.mark.parametrize("flag", [None, "false", "0", ""])
+@pytest.mark.parametrize("route_name", ["debug_sso_login", "debug_sso_callback"])
+@pytest.mark.asyncio
+async def test_sso_debug_routes_are_not_found_unless_enabled(monkeypatch, flag, route_name):
+    from litellm.proxy.management_endpoints import ui_sso
+
+    if flag is None:
+        monkeypatch.delenv("ENABLE_SSO_DEBUG", raising=False)
+    else:
+        monkeypatch.setenv("ENABLE_SSO_DEBUG", flag)
+    monkeypatch.setenv("GOOGLE_CLIENT_ID", "client-id")
+
+    with pytest.raises(HTTPException) as exc_info:
+        await getattr(ui_sso, route_name)(MagicMock())
+
+    assert exc_info.value.status_code == 404
