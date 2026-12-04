@@ -2504,67 +2504,77 @@ async def test_view_spend_logs_summarize_parameter(client, monkeypatch):
         app.dependency_overrides.pop(ps.user_api_key_auth, None)
 
 
-@pytest.mark.asyncio
-async def test_view_spend_tags(client, monkeypatch):
-    """Test the /spend/tags endpoint"""
-
-    # Mock the prisma client and get_spend_by_tags function
-    mock_prisma_client = MagicMock()
-    monkeypatch.setattr("litellm.proxy.proxy_server.prisma_client", mock_prisma_client)
-
-    # Mock response data
-    mock_response = [
-        {"individual_request_tag": "tag1", "log_count": 10, "total_spend": 0.15},
-        {"individual_request_tag": "tag2", "log_count": 5, "total_spend": 0.08},
-    ]
-
-    # Mock the get_spend_by_tags function
-    async def mock_get_spend_by_tags(prisma_client, start_date=None, end_date=None):
-        return mock_response
-
+def _spend_tags_query(monkeypatch, auth, team_ids=()):
+    prisma_client = MagicMock()
+    prisma_client.db.query_raw = AsyncMock(
+        return_value=[{"individual_request_tag": "tag1", "log_count": 10, "total_spend": 0.15}]
+    )
+    monkeypatch.setattr("litellm.proxy.proxy_server.prisma_client", prisma_client)
     monkeypatch.setattr(
-        "litellm.proxy.spend_tracking.spend_management_endpoints.get_spend_by_tags",
-        mock_get_spend_by_tags,
+        "litellm.proxy.spend_tracking.spend_management_endpoints._get_permitted_team_ids_for_spend_logs",
+        AsyncMock(return_value=list(team_ids)),
     )
+    app.dependency_overrides[ps.user_api_key_auth] = lambda: auth
+    return prisma_client.db.query_raw
 
-    app.dependency_overrides[ps.user_api_key_auth] = lambda: UserAPIKeyAuth(
-        user_role=LitellmUserRoles.PROXY_ADMIN, user_id="admin_user"
-    )
 
+@pytest.mark.parametrize(
+    ("auth", "team_ids", "expected_scope"),
+    [
+        (UserAPIKeyAuth(user_role=LitellmUserRoles.PROXY_ADMIN, user_id="admin"), (), (True, None, "[]")),
+        (
+            UserAPIKeyAuth(user_role=LitellmUserRoles.INTERNAL_USER, user_id="alice"),
+            ("team-a",),
+            (False, "alice", '["team-a"]'),
+        ),
+        (UserAPIKeyAuth(user_role=None, user_id=None), ("team-a",), (False, None, "[]")),
+    ],
+)
+@pytest.mark.asyncio
+async def test_view_spend_tags_scopes_rows_to_the_caller(client, monkeypatch, auth, team_ids, expected_scope):
+    query_raw = _spend_tags_query(monkeypatch, auth, team_ids)
     try:
-        # Test without date filters
-        response = client.get(
-            "/spend/tags",
-            headers={"Authorization": "Bearer sk-test"},
-        )
-
-        assert response.status_code == 200
-        data = response.json()
-        assert isinstance(data, list)
-        assert len(data) == 2
-        assert data[0]["individual_request_tag"] == "tag1"
-        assert data[0]["log_count"] == 10
-        assert data[0]["total_spend"] == 0.15
-
-        # Test with date filters
-        start_date = "2024-01-01"
-        end_date = "2024-01-31"
-
-        response = client.get(
-            "/spend/tags",
-            params={
-                "start_date": start_date,
-                "end_date": end_date,
-            },
-            headers={"Authorization": "Bearer sk-test"},
-        )
-
-        assert response.status_code == 200
-        data = response.json()
-        assert isinstance(data, list)
-        assert len(data) == 2
+        response = client.get("/spend/tags", headers={"Authorization": "Bearer sk-test"})
     finally:
         app.dependency_overrides.pop(ps.user_api_key_auth, None)
+
+    assert response.status_code == 200
+    assert response.json()[0]["individual_request_tag"] == "tag1"
+    sql, *params = query_raw.call_args.args
+    assert '"user" = $2' in sql
+    assert tuple(params) == (*expected_scope, None, None)
+
+
+@pytest.mark.asyncio
+async def test_view_spend_tags_filters_by_utc_day_window(client, monkeypatch):
+    query_raw = _spend_tags_query(monkeypatch, UserAPIKeyAuth(user_role=LitellmUserRoles.PROXY_ADMIN))
+    try:
+        response = client.get(
+            "/spend/tags",
+            params={"start_date": "2024-01-01", "end_date": "2024-01-31"},
+            headers={"Authorization": "Bearer sk-test"},
+        )
+    finally:
+        app.dependency_overrides.pop(ps.user_api_key_auth, None)
+
+    assert response.status_code == 200
+    *_, start, end = query_raw.call_args.args
+    assert start == datetime.datetime(2024, 1, 1, tzinfo=timezone.utc)
+    assert end == datetime.datetime(2024, 1, 31, tzinfo=timezone.utc)
+
+
+@pytest.mark.asyncio
+async def test_view_spend_tags_rejects_a_malformed_date(client, monkeypatch):
+    query_raw = _spend_tags_query(monkeypatch, UserAPIKeyAuth(user_role=LitellmUserRoles.PROXY_ADMIN))
+    try:
+        response = client.get(
+            "/spend/tags", params={"start_date": "yesterday"}, headers={"Authorization": "Bearer sk-test"}
+        )
+    finally:
+        app.dependency_overrides.pop(ps.user_api_key_auth, None)
+
+    assert response.status_code == 400
+    query_raw.assert_not_called()
 
 
 @pytest.mark.asyncio
