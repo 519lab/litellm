@@ -340,8 +340,8 @@ implementation; the Valkey instance already running.
    can point to (override `LITELLM_EMBEDDING_MODEL` env or add a tiny embedding route
    at `/v1/embeddings/local` via a new FastAPI router).
 3. In `config.yaml`, change `type: redis` → `type: valkey-semantic`, add
-   `redis_semantic_cache_similarity_threshold: 0.92` and point
-   `redis_semantic_cache_embedding_model` at the local provider.
+   `similarity_threshold: 0.92` and point
+   `valkey_semantic_cache_embedding_model` at the local provider.
 4. Switch `mode: default_on` — semantic cache is safe to enable broadly because the
    similarity gate prevents false hits that exact-match is vulnerable to (near-identical
    prompts get different keys; with semantic cache they converge).
