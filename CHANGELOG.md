@@ -9,7 +9,7 @@ release a version is based on is the `version` in `pyproject.toml`.
 
 ## [Unreleased]
 
-## [2.1.2] - 2026-12-04
+## [3.0.0] - 2026-12-04
 
 ### Fixed
 - A request the proxy rejects before it reaches a provider (failed authentication, a rate limit, a budget) is no longer passed whole into the failure log. Its body was spread into the logging setup, so an unauthenticated request could register logging callbacks for the whole worker process and point the GCS bucket logger at a file of its choosing, such as `/proc/self/environ`, leaking the master key and other secrets to the attacker (GHSA-w4c7-34wj-hqm8, critical). Upstream treats this as Enterprise-only, but the fork's license check always passes, so the GCS logger was reachable. The failure log is now built from an allowlist of request fields (model, messages, input, prompt, user, stream), plus the caller's tags once the caller is authenticated and the proxy's guardrail info once the request got past pre-call checks. Separately, the sanitized `standard_callback_dynamic_params` can no longer be overridden by a same-named request field on any path. Upstream additionally stopped the GCS logger from honoring per-team bucket and service account settings, which is a breaking change; the fork keeps those settings, since request-supplied GCS values were already refused and the override above was the only way to inject them. Backported from upstream dd8d12dfb88, 97474e4ae7b and 116dd0504c9 (#134)
