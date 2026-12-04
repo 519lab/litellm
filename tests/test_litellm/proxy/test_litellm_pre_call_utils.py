@@ -318,6 +318,7 @@ async def test_add_litellm_data_to_request_strips_all_user_api_key_prefix_keys()
     request_mock.client.host = "127.0.0.1"
 
     attacker_injected = {
+        "user_api_key": "victim-hashed-key",
         "user_api_key_user_id": "victim",
         "user_api_key_alias": "admin-key",
         "user_api_key_spend": 0.0,
@@ -356,8 +357,9 @@ async def test_add_litellm_data_to_request_strips_all_user_api_key_prefix_keys()
     # The non-authoritative metadata dict must not retain ANY attacker-injected
     # user_api_key_* key.
     other = updated.get("litellm_metadata") or {}
-    attacker_leaks = [k for k in other if k.startswith("user_api_key_")]
+    attacker_leaks = [k for k in other if k.startswith("user_api_key")]
     assert attacker_leaks == [], f"Unexpected leaked keys: {attacker_leaks}"
+    assert updated["metadata"]["user_api_key"] == "hashed-key"
 
 
 @pytest.mark.asyncio

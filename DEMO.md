@@ -91,7 +91,7 @@ completion through the proxy, then `curl -s
 
 Adds a local embedding server (`litellm/proxy/hooks/local_embeddings_server.py`)
 serving `POST /v1/embeddings` using `all-MiniLM-L6-v2` on port 8890, a Compose
-file (`deployment/valkey-compose-with-search.yaml`) using the `valkey-search` image
+file (`deployment/valkey-compose-with-search.yaml`) using the `valkey-bundle` image
 that loads the search module, and a config example
 (`config_examples/semantic-cache.yaml`).
 
@@ -99,7 +99,7 @@ What works: the embedding server is a standalone FastAPI app that can be run
 separately; the compose file brings up valkey with the search module loaded; the
 config snippet wires everything to LiteLLM's `valkey-semantic` cache type.
 
-To try it: bring up valkey-search with
+To try it: bring up valkey with the search module with
 `docker compose -f deployment/valkey-compose-with-search.yaml up -d`, start the
 embedding server with `uvicorn litellm.proxy.hooks.local_embeddings_server:app
 --port 8890`, and merge the `config_examples/semantic-cache.yaml` snippet into

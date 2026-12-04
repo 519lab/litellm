@@ -164,6 +164,11 @@ _UNTRUSTED_ROOT_CONTROL_FIELDS = (
     "max_agentic_loops",
 )
 
+
+def _is_proxy_identity_metadata_key(key: str) -> bool:
+    return key == "user_api_key" or key.startswith("user_api_key_")
+
+
 _UNTRUSTED_METADATA_CONTROL_FIELDS = (
     "disable_global_guardrails",
     "disable_global_guardrail",
@@ -1364,7 +1369,7 @@ async def add_litellm_data_to_request(
     _user_metadata = data.get("metadata")
     if isinstance(_user_metadata, dict):
         for _mk in list(_user_metadata.keys()):
-            if _mk.startswith("user_api_key_"):
+            if _is_proxy_identity_metadata_key(_mk):
                 del _user_metadata[_mk]
 
     _raw_headers: Dict[str, str] = RedactedDict(_safe_get_request_headers(request))
@@ -1538,7 +1543,7 @@ async def add_litellm_data_to_request(
                 allow_client_message_redaction_opt_out=(_allow_client_message_redaction_opt_out),
             )
             for _k in [
-                k for k in _user_meta if k.startswith("user_api_key_") or k in _UNTRUSTED_METADATA_CONTROL_FIELDS
+                k for k in _user_meta if _is_proxy_identity_metadata_key(k) or k in _UNTRUSTED_METADATA_CONTROL_FIELDS
             ]:
                 _user_meta.pop(_k, None)
 

@@ -25,4 +25,4 @@ litellm_settings:
     valkey_semantic_cache_embedding_model: "local/minilm"
     # Similarity threshold: 1.0 = exact match, 0.0 = always hit.
     # 0.92 rejects off-topic rephrases while catching genuine repeats.
-    redis_semantic_cache_similarity_threshold: 0.92
+    similarity_threshold: 0.92
