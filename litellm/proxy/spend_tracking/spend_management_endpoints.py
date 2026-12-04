@@ -3167,21 +3167,27 @@ async def get_spend_by_tags(
     start_date: datetime | None = None,
     end_date: datetime | None = None,
 ):
+    date_bounds = tuple(
+        (sql, value)
+        for sql, value in (
+            ("\"startTime\" >= (${}::timestamptz AT TIME ZONE 'UTC')", start_date),
+            ("\"startTime\" < ((${}::timestamptz + INTERVAL '1 day') AT TIME ZONE 'UTC')", end_date),
+        )
+        if value is not None
+    )
+    date_clauses = "".join(f" AND {sql.format(index)}" for index, (sql, _) in enumerate(date_bounds, start=4))
     return await prisma_client.db.query_raw(
-        """
+        f"""
         SELECT
         jsonb_array_elements_text(request_tags) AS individual_request_tag,
         COUNT(*) AS log_count,
         SUM(spend) AS total_spend
         FROM "LiteLLM_SpendLogs"
-        WHERE ($1::boolean OR "user" = $2 OR team_id IN (SELECT jsonb_array_elements_text($3::jsonb)))
-          AND ($4::timestamptz IS NULL OR "startTime" >= ($4::timestamptz AT TIME ZONE 'UTC'))
-          AND ($5::timestamptz IS NULL OR "startTime" < (($5::timestamptz + INTERVAL '1 day') AT TIME ZONE 'UTC'))
+        WHERE ($1::boolean OR "user" = $2 OR team_id IN (SELECT jsonb_array_elements_text($3::jsonb))){date_clauses}
         GROUP BY individual_request_tag;
         """,
         *read_scope_bind_params(read_scope),
-        start_date,
-        end_date,
+        *(value for _, value in date_bounds),
     )
 
 

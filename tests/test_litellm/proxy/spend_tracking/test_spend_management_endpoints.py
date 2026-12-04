@@ -2542,25 +2542,35 @@ async def test_view_spend_tags_scopes_rows_to_the_caller(client, monkeypatch, au
     assert response.json()[0]["individual_request_tag"] == "tag1"
     sql, *params = query_raw.call_args.args
     assert '"user" = $2' in sql
-    assert tuple(params) == (*expected_scope, None, None)
+    assert '"startTime"' not in sql
+    assert tuple(params) == expected_scope
 
 
+@pytest.mark.parametrize(
+    ("query", "expected_bounds", "expected_clauses"),
+    [
+        (
+            {"start_date": "2024-01-01", "end_date": "2024-01-31"},
+            (datetime.datetime(2024, 1, 1, tzinfo=timezone.utc), datetime.datetime(2024, 1, 31, tzinfo=timezone.utc)),
+            ('"startTime" >= ($4::timestamptz', '"startTime" < (($5::timestamptz'),
+        ),
+        ({"start_date": "2024-01-01"}, (datetime.datetime(2024, 1, 1, tzinfo=timezone.utc),), ('"startTime" >= ($4::timestamptz',)),
+        ({"end_date": "2024-01-31"}, (datetime.datetime(2024, 1, 31, tzinfo=timezone.utc),), ('"startTime" < (($4::timestamptz',)),
+    ],
+)
 @pytest.mark.asyncio
-async def test_view_spend_tags_filters_by_utc_day_window(client, monkeypatch):
+async def test_view_spend_tags_filters_by_utc_day_window(client, monkeypatch, query, expected_bounds, expected_clauses):
     query_raw = _spend_tags_query(monkeypatch, UserAPIKeyAuth(user_role=LitellmUserRoles.PROXY_ADMIN))
     try:
-        response = client.get(
-            "/spend/tags",
-            params={"start_date": "2024-01-01", "end_date": "2024-01-31"},
-            headers={"Authorization": "Bearer sk-test"},
-        )
+        response = client.get("/spend/tags", params=query, headers={"Authorization": "Bearer sk-test"})
     finally:
         app.dependency_overrides.pop(ps.user_api_key_auth, None)
 
     assert response.status_code == 200
-    *_, start, end = query_raw.call_args.args
-    assert start == datetime.datetime(2024, 1, 1, tzinfo=timezone.utc)
-    assert end == datetime.datetime(2024, 1, 31, tzinfo=timezone.utc)
+    sql, *params = query_raw.call_args.args
+    assert tuple(params) == (True, None, "[]", *expected_bounds)
+    assert all(clause in sql for clause in expected_clauses)
+    assert sql.count("::timestamptz") == len(expected_bounds)
 
 
 @pytest.mark.asyncio
