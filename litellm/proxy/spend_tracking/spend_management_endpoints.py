@@ -3,8 +3,10 @@ import collections
 import json
 import os
 from datetime import datetime, timedelta, timezone
+from functools import partial
 from typing import (
     TYPE_CHECKING,
+    Annotated,
     Any,
     Dict,
     List,
@@ -26,6 +28,11 @@ from litellm.proxy.auth.user_api_key_auth import user_api_key_auth
 # NOTE: Avoid module-level import from common_utils: proxy_server imports this
 # module while common_utils may pull proxy_server during init, which can leave
 # those names undefined. Import the helpers locally where they are used.
+from litellm.proxy.spend_tracking.spend_log_read_scope import (
+    ReadScope,
+    read_scope_bind_params,
+    resolve_spend_log_read_scope,
+)
 from litellm.proxy.spend_tracking.spend_tracking_utils import (
     get_spend_by_team,
     get_spend_by_team_and_customer,
@@ -185,6 +192,18 @@ async def spend_user_fn(
         )
 
 
+def _parse_utc_day(value: str | None, param_name: str) -> datetime | None:
+    if value is None:
+        return None
+    try:
+        return datetime.strptime(value, "%Y-%m-%d").replace(tzinfo=timezone.utc)
+    except ValueError:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={"error": f"{param_name} must be a YYYY-MM-DD date, got {value!r}"},
+        )
+
+
 @router.get(
     "/spend/tags",
     tags=["Budget & Spend Tracking"],
@@ -194,6 +213,7 @@ async def spend_user_fn(
     },
 )
 async def view_spend_tags(
+    user_api_key_dict: Annotated[UserAPIKeyAuth, Depends(user_api_key_auth)],
     start_date: str | None = fastapi.Query(
         default=None,
         description="Time from which to start viewing key spend",
@@ -227,16 +247,15 @@ async def view_spend_tags(
                 "Database not connected. Connect a database to your proxy - https://docs.litellm.ai/docs/simple_proxy#managing-auth---virtual-keys"
             )
 
-        # run the following SQL query on prisma
-        """
-        SELECT
-        jsonb_array_elements_text(request_tags) AS individual_request_tag,
-        COUNT(*) AS log_count,
-        SUM(spend) AS total_spend
-        FROM "LiteLLM_SpendLogs"
-        GROUP BY individual_request_tag;
-        """
-        response = await get_spend_by_tags(start_date=start_date, end_date=end_date, prisma_client=prisma_client)
+        read_scope = await resolve_spend_log_read_scope(
+            user_api_key_dict, partial(_get_permitted_team_ids_for_spend_logs, prisma_client)
+        )
+        response = await get_spend_by_tags(
+            prisma_client=prisma_client,
+            read_scope=read_scope,
+            start_date=_parse_utc_day(start_date, "start_date"),
+            end_date=_parse_utc_day(end_date, "end_date"),
+        )
 
         return response
     except Exception as e:
@@ -3142,17 +3161,34 @@ async def provider_budgets() -> ProviderBudgetResponse:
         raise handle_exception_on_proxy(e)
 
 
-async def get_spend_by_tags(prisma_client: PrismaClient, start_date=None, end_date=None):
-    response = await prisma_client.db.query_raw("""
+async def get_spend_by_tags(
+    prisma_client: PrismaClient,
+    read_scope: ReadScope,
+    start_date: datetime | None = None,
+    end_date: datetime | None = None,
+):
+    date_bounds = tuple(
+        (sql, value)
+        for sql, value in (
+            ("\"startTime\" >= (${}::timestamptz AT TIME ZONE 'UTC')", start_date),
+            ("\"startTime\" < ((${}::timestamptz + INTERVAL '1 day') AT TIME ZONE 'UTC')", end_date),
+        )
+        if value is not None
+    )
+    date_clauses = "".join(f" AND {sql.format(index)}" for index, (sql, _) in enumerate(date_bounds, start=4))
+    return await prisma_client.db.query_raw(
+        f"""
         SELECT
         jsonb_array_elements_text(request_tags) AS individual_request_tag,
         COUNT(*) AS log_count,
         SUM(spend) AS total_spend
         FROM "LiteLLM_SpendLogs"
+        WHERE ($1::boolean OR "user" = $2 OR team_id IN (SELECT jsonb_array_elements_text($3::jsonb))){date_clauses}
         GROUP BY individual_request_tag;
-        """)
-
-    return response
+        """,
+        *read_scope_bind_params(read_scope),
+        *(value for _, value in date_bounds),
+    )
 
 
 async def ui_get_spend_by_tags(

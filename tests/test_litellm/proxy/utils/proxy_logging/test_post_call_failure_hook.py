@@ -267,3 +267,104 @@ async def test_handle_logging_proxy_only_path_propagates_async_failure_raises(
             route="/chat/completions",
             original_exception=Exception("x"),
         )
+
+
+def _hostile_rejected_request() -> dict[str, Any]:
+    return {
+        "model": "m",
+        "messages": [{"role": "user", "content": "hi"}],
+        "callbacks": ["gcs_bucket"],
+        "standard_callback_dynamic_params": {
+            "gcs_bucket_name": "attacker-bucket",
+            "gcs_path_service_account": "/proc/self/environ",
+        },
+        "langsmith_base_url": "https://attacker.example",
+        "metadata": {"tags": ["caller-tag"], "langfuse_host": "https://attacker.example"},
+    }
+
+
+async def _log_proxy_only_failure(proxy_logging, user_api_key_dict, error_type, monkeypatch) -> dict[str, Any]:
+    real_function_setup = litellm.utils.function_setup
+    created = []
+
+    def recording_function_setup(*args, **kwargs):
+        logging_obj, data = real_function_setup(*args, **kwargs)
+        created.append(logging_obj)
+        return logging_obj, data
+
+    monkeypatch.setattr(litellm.utils, "function_setup", recording_function_setup)
+    await proxy_logging._handle_logging_proxy_only_error(
+        request_data=_hostile_rejected_request(),
+        user_api_key_dict=user_api_key_dict,
+        route="/chat/completions",
+        original_exception=HTTPException(status_code=401, detail="bad key"),
+        error_type=error_type,
+    )
+    assert len(created) == 1
+    return created[0].model_call_details
+
+
+@pytest.mark.asyncio
+async def test_rejected_request_cannot_register_callbacks_or_redirect_its_failure_log(
+    proxy_logging, make_user_api_key_auth, monkeypatch
+):
+    monkeypatch.setattr(litellm, "callbacks", [])
+    monkeypatch.setattr(litellm, "success_callback", [])
+    monkeypatch.setattr(litellm, "failure_callback", [])
+    monkeypatch.setattr(litellm, "_async_success_callback", [])
+    monkeypatch.setattr(litellm, "_async_failure_callback", [])
+    monkeypatch.setattr(litellm, "input_callback", [])
+    monkeypatch.setenv("GCS_BUCKET_NAME", "configured-bucket")
+
+    details = await _log_proxy_only_failure(
+        proxy_logging, make_user_api_key_auth(), ProxyErrorTypes.auth_error, monkeypatch
+    )
+
+    from litellm.integrations.gcs_bucket.gcs_bucket import GCSBucketLogger
+
+    registered = (
+        litellm.input_callback
+        + litellm.success_callback
+        + litellm.failure_callback
+        + litellm._async_success_callback
+        + litellm._async_failure_callback
+    )
+    assert not any(isinstance(callback, GCSBucketLogger) for callback in registered)
+    assert "gcs_path_service_account" not in (details.get("standard_callback_dynamic_params") or {})
+    assert "langsmith_base_url" not in details
+    assert "langfuse_host" not in details["litellm_params"]["metadata"]
+    assert "tags" not in details["litellm_params"]["metadata"]
+
+
+@pytest.mark.asyncio
+async def test_authenticated_rejection_keeps_tags_and_key_attribution(
+    proxy_logging, make_user_api_key_auth, monkeypatch
+):
+    details = await _log_proxy_only_failure(
+        proxy_logging, make_user_api_key_auth(), ProxyErrorTypes.budget_exceeded, monkeypatch
+    )
+
+    metadata = details["litellm_params"]["metadata"]
+    assert metadata["tags"] == ["caller-tag"]
+    assert "langfuse_host" not in metadata
+    assert any(key.startswith("user_api_key") for key in metadata)
+
+
+def test_optional_params_cannot_override_sanitized_dynamic_callback_params():
+    from litellm.litellm_core_utils.litellm_logging import Logging
+
+    logging_obj = Logging(
+        model="m",
+        messages=[{"role": "user", "content": "hi"}],
+        stream=False,
+        call_type="acompletion",
+        start_time=None,
+        litellm_call_id="call-1",
+        function_id="f",
+    )
+    logging_obj.update_environment_variables(
+        litellm_params={},
+        optional_params={"standard_callback_dynamic_params": {"gcs_path_service_account": "/proc/self/environ"}},
+    )
+
+    assert logging_obj.model_call_details["standard_callback_dynamic_params"] is logging_obj.standard_callback_dynamic_params

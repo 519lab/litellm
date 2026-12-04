@@ -13,6 +13,7 @@ import litellm
 from litellm._uuid import uuid
 from litellm.integrations.custom_logger import CustomLogger
 from litellm.integrations.opentelemetry import UserAPIKeyAuth
+from litellm.proxy._types import UserAPIKeyAuth as ProxyUserAPIKeyAuth
 from litellm.proxy.common_request_processing import (
     ProxyBaseLLMRequestProcessing,
     ProxyConfig,
@@ -4569,6 +4570,64 @@ class TestResponseCostHeaderForTypedDictResponses:
 
 class TestPreCallWithFallbacksOnLocalRateLimit:
 
+    @staticmethod
+    async def _run_key_level_fallback(key_models: list[str]) -> tuple[ProxyBaseLLMRequestProcessing, list[str]]:
+        from litellm.proxy.common_utils.proxy_rate_limit_error import ProxyRateLimitError
+
+        router = litellm.Router(
+            model_list=[
+                {"model_name": name, "litellm_params": {"model": f"openai/{name}", "api_key": "k"}}
+                for name in ("allowed-model", "restricted-model")
+            ]
+        )
+        processor = ProxyBaseLLMRequestProcessing(data={"model": "allowed-model"})
+        attempted: list[str] = []
+
+        async def pre_call_rate_limited_on_primary(**kwargs):
+            attempted.append(processor.data["model"])
+            if processor.data["model"] == "allowed-model":
+                raise ProxyRateLimitError(detail="TPM limit exceeded", headers={"retry-after": "30"})
+            return processor.data, MagicMock()
+
+        key = ProxyUserAPIKeyAuth(
+            models=key_models, router_settings={"fallbacks": [{"allowed-model": ["restricted-model"]}]}
+        )
+        with patch.object(processor, "common_processing_pre_call_logic", side_effect=pre_call_rate_limited_on_primary):
+            try:
+                await processor._pre_call_with_fallbacks(
+                    request=MagicMock(),
+                    general_settings={},
+                    proxy_logging_obj=MagicMock(),
+                    user_api_key_dict=key,
+                    version=None,
+                    proxy_config=MagicMock(),
+                    user_model=None,
+                    user_temperature=None,
+                    user_request_timeout=None,
+                    user_max_tokens=None,
+                    user_api_base=None,
+                    model="allowed-model",
+                    route_type="acompletion",
+                    llm_router=router,
+                )
+            except ProxyRateLimitError:
+                pass
+        return processor, attempted
+
+    @pytest.mark.asyncio
+    async def test_key_fallback_to_a_model_the_key_cannot_call_is_skipped(self):
+        processor, attempted = await self._run_key_level_fallback(key_models=["allowed-model"])
+
+        assert attempted == ["allowed-model"]
+        assert processor.data["model"] == "allowed-model"
+
+    @pytest.mark.asyncio
+    async def test_key_fallback_to_a_model_the_key_can_call_still_runs(self):
+        processor, attempted = await self._run_key_level_fallback(key_models=["allowed-model", "restricted-model"])
+
+        assert attempted == ["allowed-model", "restricted-model"]
+        assert processor.data["model"] == "restricted-model"
+
     @pytest.mark.asyncio
     async def test_fallback_triggered_on_local_rate_limit(self):
         from litellm.proxy.common_utils.proxy_rate_limit_error import ProxyRateLimitError
@@ -4605,7 +4664,7 @@ class TestPreCallWithFallbacksOnLocalRateLimit:
                 request=MagicMock(),
                 general_settings={},
                 proxy_logging_obj=MagicMock(),
-                user_api_key_dict=MagicMock(router_settings=None),
+                user_api_key_dict=ProxyUserAPIKeyAuth(),
                 version=None,
                 proxy_config=MagicMock(),
                 user_model=None,
@@ -4647,7 +4706,7 @@ class TestPreCallWithFallbacksOnLocalRateLimit:
                     request=MagicMock(),
                     general_settings={},
                     proxy_logging_obj=MagicMock(),
-                    user_api_key_dict=MagicMock(router_settings=None),
+                    user_api_key_dict=ProxyUserAPIKeyAuth(),
                     version=None,
                     proxy_config=MagicMock(),
                     user_model=None,
@@ -4686,7 +4745,7 @@ class TestPreCallWithFallbacksOnLocalRateLimit:
                     request=MagicMock(),
                     general_settings={},
                     proxy_logging_obj=MagicMock(),
-                    user_api_key_dict=MagicMock(router_settings=None),
+                    user_api_key_dict=ProxyUserAPIKeyAuth(),
                     version=None,
                     proxy_config=MagicMock(),
                     user_model=None,
@@ -4719,10 +4778,7 @@ class TestPreCallWithFallbacksOnLocalRateLimit:
         mock_router = MagicMock()
         mock_router.fallbacks = [{"gpt-4": ["gpt-3.5-turbo"]}]
 
-        user_api_key_dict = MagicMock()
-        user_api_key_dict.router_settings = {
-            "fallbacks": [{"gpt-4": ["claude-3-haiku"]}]
-        }
+        user_api_key_dict = ProxyUserAPIKeyAuth(router_settings={"fallbacks": [{"gpt-4": ["claude-3-haiku"]}]})
 
         with patch.object(
             processor,
@@ -4776,7 +4832,7 @@ class TestPreCallWithFallbacksOnLocalRateLimit:
                     request=MagicMock(),
                     general_settings={},
                     proxy_logging_obj=MagicMock(),
-                    user_api_key_dict=MagicMock(router_settings=None),
+                    user_api_key_dict=ProxyUserAPIKeyAuth(),
                     version=None,
                     proxy_config=MagicMock(),
                     user_model=None,
@@ -4820,7 +4876,7 @@ class TestPreCallWithFallbacksOnLocalRateLimit:
                     request=MagicMock(),
                     general_settings={},
                     proxy_logging_obj=MagicMock(),
-                    user_api_key_dict=MagicMock(router_settings=None),
+                    user_api_key_dict=ProxyUserAPIKeyAuth(),
                     version=None,
                     proxy_config=MagicMock(),
                     user_model=None,
@@ -4884,7 +4940,7 @@ class TestPreCallWithFallbacksOnLocalRateLimit:
         limiter = _PROXY_MaxParallelRequestsHandler(
             internal_usage_cache=InternalUsageCache(DualCache())
         )
-        user_api_key_dict = UserAPIKeyAuth(
+        user_api_key_dict = ProxyUserAPIKeyAuth(
             api_key="sk-lit3890",
             metadata={"model_tpm_limit": {primary_model: 100}},
         )

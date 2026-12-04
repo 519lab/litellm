@@ -3,7 +3,7 @@ import re
 import sys
 from functools import lru_cache
 from logging import Logger
-from typing import Any, Dict, FrozenSet, Iterator, List, Mapping, Optional, Tuple, Union
+from typing import Any, Dict, Final, FrozenSet, Iterator, List, Mapping, Optional, Tuple, Union
 
 from fastapi import HTTPException, Request, status
 
@@ -20,6 +20,10 @@ from litellm.litellm_core_utils.url_utils import (
 )
 from litellm.proxy._types import *
 from litellm.proxy.common_utils.http_parsing_utils import extract_nested_form_metadata
+from litellm.router_utils.clientside_credential_handler import (
+    _ADMIN_CONFIG_FIELDS_TO_CLEAR_ON_BASE_OVERRIDE,  # pyright: ignore[reportPrivateUsage]  # one canonical list of deployment credential fields
+    clientside_credential_keys,
+)
 from litellm.types.passthrough_endpoints.pass_through_endpoints import (
     LITELLM_PASS_THROUGH_ENDPOINT_MARKER,
 )
@@ -253,6 +257,44 @@ def _build_banned_observability_params() -> FrozenSet[str]:
     )
 
 
+_AZURE_ENTRA_CREDENTIAL_PARAMS: Final[tuple[str, ...]] = (
+    "tenant_id",
+    "client_id",
+    "client_secret",
+    "azure_username",
+    "azure_password",
+    "azure_scope",
+)
+_MCP_SERVER_MANAGEMENT_ROUTE: Final = re.compile(r"^/v1/mcp/server(?:/.*)?$")
+_MCP_OAUTH_CLIENT_FORM_FIELDS: Final[frozenset[str]] = frozenset(("client_id", "client_secret"))
+_TRANSCRIPTION_SESSION_ROUTES: Final[frozenset[str]] = frozenset(
+    (
+        "/v1/realtime/transcription_sessions",
+        "/realtime/transcription_sessions",
+        "/openai/v1/realtime/transcription_sessions",
+    )
+)
+_TRANSCRIPTION_SESSION_FIELDS: Final[frozenset[str]] = frozenset(("client_secret",))
+_DEPLOYMENT_MANAGEMENT_ROUTES: Final[frozenset[str]] = frozenset(
+    ("/model/new", "/model/update", "/model/delete", "/health/test_connection")
+)
+_DEPLOYMENT_ID_UPDATE_ROUTE: Final = re.compile(r"^/model/[^/]+/update$")
+
+
+def _route_manages_deployments(route: str | None) -> bool:
+    return route is not None and (
+        route in _DEPLOYMENT_MANAGEMENT_ROUTES or _DEPLOYMENT_ID_UPDATE_ROUTE.fullmatch(route) is not None
+    )
+
+
+def _entra_params_owned_by_route(route: str | None) -> frozenset[str]:
+    if route in _TRANSCRIPTION_SESSION_ROUTES:
+        return _TRANSCRIPTION_SESSION_FIELDS
+    if route is not None and _MCP_SERVER_MANAGEMENT_ROUTE.fullmatch(route) is not None:
+        return _MCP_OAUTH_CLIENT_FORM_FIELDS
+    return frozenset()
+
+
 _BANNED_REQUEST_BODY_PARAMS: Tuple[str, ...] = (
     "api_base",
     "base_url",
@@ -268,6 +310,7 @@ _BANNED_REQUEST_BODY_PARAMS: Tuple[str, ...] = (
     # caller-supplied value is the same exfil shape as
     # ``aws_web_identity_token`` on the Bedrock path.
     "azure_ad_token",
+    *_AZURE_ENTRA_CREDENTIAL_PARAMS,
     # Endpoint-targeting fields that retarget the outbound request or
     # an observability callback. An attacker-controlled value either
     # exfiltrates the request payload (incl. messages + admin-set
@@ -305,20 +348,54 @@ _BANNED_REQUEST_BODY_PARAMS: Tuple[str, ...] = (
     *sorted(CustomPricingLiteLLMParams.model_fields.keys()),
 )
 
+_BANNED_METADATA_PARAMS: Final[tuple[str, ...]] = tuple(
+    param for param in _BANNED_REQUEST_BODY_PARAMS if param not in _AZURE_ENTRA_CREDENTIAL_PARAMS
+)
+_SECRET_REFERENCE_PREFIXES: Final[tuple[str, ...]] = ("os.environ/", "oidc/")
+_SECRET_RESOLVING_PARAMS: Final[frozenset[str]] = frozenset(
+    (*_BANNED_REQUEST_BODY_PARAMS, *_ADMIN_CONFIG_FIELDS_TO_CLEAR_ON_BASE_OVERRIDE, *clientside_credential_keys)
+)
+
+
+def _reject_secret_reference_in(params: Mapping[str, object]) -> None:
+    referencing: Final = next(
+        (
+            param
+            for param, value in params.items()
+            if isinstance(value, str) and value.startswith(_SECRET_REFERENCE_PREFIXES)
+        ),
+        None,
+    )
+    if referencing is not None:
+        raise ValueError(
+            f"Rejected Request: {referencing} holds a secret reference, which only a deployment or credential a "
+            "proxy admin configures can carry."
+        )
+
+
+def _reject_secret_references(body: Mapping[str, object]) -> None:
+    _reject_secret_reference_in({k: v for k, v in body.items() if k in _SECRET_RESOLVING_PARAMS})
+
 
 def _check_banned_params(
     body: dict,
     general_settings: dict,
     llm_router: Optional[Router],
     model: str,
+    *,
+    banned_params: tuple[str, ...] = _BANNED_REQUEST_BODY_PARAMS,
+    route_owned_params: frozenset[str] = frozenset(),
+    rejects_secret_references: bool = False,
 ) -> None:
     """Raise ``ValueError`` if ``body`` carries a banned param without admin opt-in.
 
     Shared between the root-level check and the nested-config check so a
     new banned param only needs to be added in one place.
     """
-    for param in _BANNED_REQUEST_BODY_PARAMS:
-        if param not in body:
+    if rejects_secret_references:
+        _reject_secret_references(body)
+    for param in banned_params:
+        if param not in body or param in route_owned_params:
             continue
         if general_settings.get("allow_client_side_credentials") is True:
             # Proxy-wide opt-in: every banned param is permitted, exit
@@ -403,7 +480,13 @@ def _reject_url_valued_fallback_target(value: str) -> None:
         )
 
 
-def is_request_body_safe(request_body: dict, general_settings: dict, llm_router: Optional[Router], model: str) -> bool:
+def is_request_body_safe(
+    request_body: dict,
+    general_settings: dict,
+    llm_router: Optional[Router],
+    model: str,
+    route: str | None = None,
+) -> bool:
     """
     Check if the request body is safe.
 
@@ -431,25 +514,38 @@ def is_request_body_safe(request_body: dict, general_settings: dict, llm_router:
     """
     if "model_list" in request_body:
         raise ValueError("Rejected Request: model_list is not allowed in the request body.")
-    _check_banned_params(request_body, general_settings, llm_router, model)
+    rejects_secret_references: Final = not _route_manages_deployments(route)
+    _check_banned_params(
+        request_body,
+        general_settings,
+        llm_router,
+        model,
+        route_owned_params=_entra_params_owned_by_route(route),
+        rejects_secret_references=rejects_secret_references,
+    )
     for nested_key in _NESTED_CONFIG_KEYS:
         nested = _coerce_metadata_to_dict(request_body.get(nested_key))
         if nested is not None:
-            _check_banned_params(nested, general_settings, llm_router, model)
+            _check_banned_params(
+                nested, general_settings, llm_router, model, rejects_secret_references=rejects_secret_references
+            )
     for metadata_key in _NESTED_METADATA_KEYS:
         metadata = _coerce_metadata_to_dict(request_body.get(metadata_key))
         if metadata is not None:
-            _check_banned_params(metadata, general_settings, llm_router, model)
+            _check_banned_params(metadata, general_settings, llm_router, model, banned_params=_BANNED_METADATA_PARAMS)
         if any(isinstance(key, str) and key.startswith(f"{metadata_key}[") for key in request_body):
             _check_banned_params(
                 extract_nested_form_metadata(form_data=request_body, prefix=f"{metadata_key}["),
                 general_settings,
                 llm_router,
                 model,
+                banned_params=_BANNED_METADATA_PARAMS,
             )
     for target in iter_request_fallback_targets(request_body):
         if isinstance(target, dict):
-            _check_banned_params(target, general_settings, llm_router, model)
+            _check_banned_params(
+                target, general_settings, llm_router, model, rejects_secret_references=rejects_secret_references
+            )
             target_model = target.get("model")
             if isinstance(target_model, str):
                 _reject_url_valued_fallback_target(target_model)
@@ -464,8 +560,45 @@ def is_request_body_safe(request_body: dict, general_settings: dict, llm_router:
                 general_settings,
                 llm_router,
                 model,
+                banned_params=_BANNED_METADATA_PARAMS,
             )
+    for user_config_params in _user_config_litellm_params(request_body):
+        _reject_user_config_secret_references(user_config_params)
     return True
+
+
+def _reject_user_config_secret_references(litellm_params: Mapping[str, object]) -> None:
+    nested: Final = tuple(
+        config
+        for key in _NESTED_CONFIG_KEYS
+        if (config := _coerce_metadata_to_dict(litellm_params.get(key))) is not None
+    )
+    data_source_parameters: Final = tuple(
+        parameters
+        for source in _mappings_in(litellm_params.get("dataSources"))
+        if (parameters := _coerce_metadata_to_dict(source.get("parameters"))) is not None
+    )
+    for params in (litellm_params, *nested, *data_source_parameters):
+        _reject_secret_reference_in(params)
+
+
+def _mappings_in(value: object) -> tuple[Mapping[str, object], ...]:
+    entries: Final = tuple(value) if isinstance(value, list) else ()
+    return tuple(mapping for entry in entries if (mapping := _coerce_metadata_to_dict(entry)) is not None)
+
+
+def _user_config_litellm_params(request_body: Mapping[str, object]) -> tuple[Mapping[str, object], ...]:
+    user_config: Final = _coerce_metadata_to_dict(request_body.get("user_config"))
+    if user_config is None:
+        return ()
+    entries: Final = _mappings_in(user_config.get("model_list")) + _mappings_in(user_config.get("search_tools"))
+    nested: Final = tuple(
+        litellm_params
+        for entry in entries
+        if (litellm_params := _coerce_metadata_to_dict(entry.get("litellm_params"))) is not None
+    )
+    defaults: Final = _coerce_metadata_to_dict(user_config.get("default_litellm_params"))
+    return nested if defaults is None else (*nested, defaults)
 
 
 def _coerce_metadata_to_dict(value: Any) -> Optional[Dict[str, Any]]:
@@ -516,6 +649,7 @@ async def pre_db_read_auth_checks(
         general_settings=general_settings,
         llm_router=llm_router,
         model=request_data.get("model", ""),  # [TODO] use model passed in url as well (azure openai routes)
+        route=route,
     )
 
     # Check 3. Check if IP address is allowed

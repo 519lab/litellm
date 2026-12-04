@@ -1,12 +1,14 @@
 #### Analytics Endpoints #####
 from datetime import datetime, timezone
-from typing import List, Optional
+from functools import partial
+from typing import Annotated, List, Optional
 
 import fastapi
 from fastapi import APIRouter, Depends, HTTPException, status
 
 from litellm.proxy._types import *
 from litellm.proxy.auth.user_api_key_auth import user_api_key_auth
+from litellm.proxy.spend_tracking.spend_log_read_scope import read_scope_bind_params, resolve_spend_log_read_scope
 
 router = APIRouter()
 
@@ -21,6 +23,7 @@ router = APIRouter()
     include_in_schema=False,
 )
 async def get_global_activity(
+    user_api_key_dict: Annotated[UserAPIKeyAuth, Depends(user_api_key_auth)],
     start_date: Optional[str] = fastapi.Query(
         default=None,
         description="Time from which to start viewing spend",
@@ -86,12 +89,20 @@ async def get_global_activity(
             WHERE
                 sl."startTime" >= ($1::timestamptz AT TIME ZONE 'UTC')
                 AND sl."startTime" <  (($2::timestamptz + INTERVAL '1 day') AT TIME ZONE 'UTC')
+                AND ($3::boolean OR sl."user" = $4 OR sl."team_id" IN (SELECT jsonb_array_elements_text($5::jsonb)))
             GROUP BY 
                 vt."key_alias",
                 sl."call_type",
                 sl."model"
         """
-        db_response = await prisma_client.db.query_raw(sql_query, start_date_obj, end_date_obj)
+        from litellm.proxy.spend_tracking.spend_management_endpoints import _get_permitted_team_ids_for_spend_logs
+
+        read_scope = await resolve_spend_log_read_scope(
+            user_api_key_dict, partial(_get_permitted_team_ids_for_spend_logs, prisma_client)
+        )
+        db_response = await prisma_client.db.query_raw(
+            sql_query, start_date_obj, end_date_obj, *read_scope_bind_params(read_scope)
+        )
 
         if db_response is None:
             return []

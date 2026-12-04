@@ -1614,7 +1614,7 @@ class NewUserResponse(GenerateKeyResponse):
 
 
 class UpdateUserRequestNoUserIDorEmail(GenerateRequestBase):  # shared with BulkUpdateUserRequest
-    password: Optional[str] = None
+    password: Optional[str] = Field(default=None, repr=False)
     spend: Optional[float] = None
     metadata: Optional[dict] = None
     user_alias: Optional[str] = None
