@@ -1331,6 +1331,7 @@ class ProxyBaseLLMRequestProcessing:
         route_type: str,
         llm_router: Optional[Router],
     ) -> tuple[dict, LiteLLMLoggingObj]:
+        from litellm.proxy.auth.fallback_model_access import is_model_authorized_for_token
         from litellm.proxy.common_utils.proxy_rate_limit_error import ProxyRateLimitError
 
         try:
@@ -1372,6 +1373,13 @@ class ProxyBaseLLMRequestProcessing:
             try:
                 for fallback_model in fallback_models:
                     if fallback_model == original_model:
+                        continue
+                    if not await is_model_authorized_for_token(
+                        model=fallback_model, valid_token=user_api_key_dict, llm_router=llm_router
+                    ):
+                        verbose_proxy_logger.info(
+                            "Skipping local rate limit fallback to model=%s: not allowed for this key", fallback_model
+                        )
                         continue
                     self.data["model"] = fallback_model
                     try:

@@ -2990,3 +2990,135 @@ class TestIsRequestBodySafeChecksBracketNotationMetadata:
             )
             is True
         )
+
+
+class TestAzureEntraCredentialParams:
+    @pytest.fixture(autouse=True)
+    def _disable_url_validation(self, monkeypatch):
+        import litellm
+
+        monkeypatch.setattr(litellm, "user_url_validation", False, raising=False)
+
+    @staticmethod
+    def _check(request_body: dict, route: Optional[str] = None, general_settings: Optional[dict] = None) -> bool:
+        return is_request_body_safe(
+            request_body=request_body,
+            general_settings=general_settings or {},
+            llm_router=None,
+            model="azure-gpt",
+            route=route,
+        )
+
+    @pytest.mark.parametrize(
+        "param", ["tenant_id", "client_id", "client_secret", "azure_username", "azure_password", "azure_scope"]
+    )
+    @pytest.mark.parametrize("container", [None, "extra_body", "litellm_embedding_config"])
+    def test_entra_param_from_caller_is_rejected(self, param, container):
+        fields = {param: "os.environ/AZURE_CLIENT_ID" if param == "client_id" else "attacker-value"}
+        body = {"model": "azure-gpt", **(fields if container is None else {container: fields})}
+        with pytest.raises(ValueError, match=param):
+            self._check(body, route="/chat/completions")
+
+    def test_entra_params_allowed_under_proxy_wide_opt_in(self):
+        assert self._check(
+            {"model": "azure-gpt", "tenant_id": "t", "client_id": "c", "client_secret": "s"},
+            route="/chat/completions",
+            general_settings={"allow_client_side_credentials": True},
+        )
+
+    @pytest.mark.parametrize("metadata_key", ["metadata", "litellm_metadata"])
+    def test_entra_names_stay_usable_as_metadata_tags(self, metadata_key):
+        assert self._check(
+            {"model": "azure-gpt", metadata_key: {"tenant_id": "acme", "client_id": "web-app"}},
+            route="/chat/completions",
+        )
+
+    @pytest.mark.parametrize(
+        "route", ["/v1/realtime/transcription_sessions", "/realtime/transcription_sessions"]
+    )
+    def test_transcription_session_owns_client_secret_only(self, route):
+        assert self._check({"model": "azure-gpt", "client_secret": {"expires_after": 60}}, route=route)
+        with pytest.raises(ValueError, match="tenant_id"):
+            self._check({"model": "azure-gpt", "tenant_id": "t"}, route=route)
+
+    @pytest.mark.parametrize("route", ["/v1/mcp/server", "/v1/mcp/server/oauth/abc/token"])
+    def test_mcp_server_routes_own_the_oauth_client_fields(self, route):
+        assert self._check({"client_id": "mcp-client", "client_secret": "mcp-secret"}, route=route)
+        with pytest.raises(ValueError, match="azure_password"):
+            self._check({"client_id": "mcp-client", "azure_password": "p"}, route=route)
+
+    def test_mcp_server_exemption_does_not_leak_to_lookalike_routes(self):
+        with pytest.raises(ValueError, match="client_secret"):
+            self._check({"client_secret": "s"}, route="/v1/mcp/server_evil")
+
+    @pytest.mark.parametrize("prefix", ["os.environ/", "oidc/"])
+    @pytest.mark.parametrize("param", ["api_key", "client_secret", "aws_secret_access_key"])
+    def test_secret_reference_from_caller_is_rejected_even_when_opted_in(self, prefix, param):
+        with pytest.raises(ValueError, match="secret reference"):
+            self._check(
+                {"model": "azure-gpt", param: f"{prefix}AZURE_CLIENT_SECRET"},
+                route="/chat/completions",
+                general_settings={"allow_client_side_credentials": True},
+            )
+
+    def test_plain_caller_api_key_is_still_accepted(self):
+        assert self._check({"model": "azure-gpt", "api_key": "sk-caller-own-key"}, route="/chat/completions")
+
+    def test_deployment_management_routes_keep_secret_references(self):
+        assert self._check({"api_key": "os.environ/OPENAI_API_KEY"}, route="/model/new")
+        assert self._check({"api_key": "os.environ/OPENAI_API_KEY"}, route="/model/abc/update")
+
+    @pytest.mark.parametrize("location", ["model_list", "default_litellm_params"])
+    def test_user_config_secret_reference_is_rejected_when_opted_in(self, location):
+        params = {"model": "azure/gpt", "client_secret": "os.environ/AZURE_CLIENT_SECRET"}
+        user_config = (
+            {"model_list": [{"model_name": "m", "litellm_params": params}]}
+            if location == "model_list"
+            else {"default_litellm_params": params}
+        )
+        with pytest.raises(ValueError, match="secret reference"):
+            self._check(
+                {"model": "m", "user_config": user_config},
+                route="/chat/completions",
+                general_settings={"allow_client_side_credentials": True},
+            )
+
+    def test_fallback_target_secret_reference_is_rejected_when_opted_in(self):
+        with pytest.raises(ValueError, match="secret reference"):
+            self._check(
+                {
+                    "model": "azure-gpt",
+                    "fallbacks": [{"azure-gpt": [{"model": "other", "client_id": "os.environ/LITELLM_MASTER_KEY"}]}],
+                },
+                route="/chat/completions",
+                general_settings={"allow_client_side_credentials": True},
+            )
+
+    def test_user_config_search_tool_secret_reference_is_rejected(self):
+        with pytest.raises(ValueError, match="secret reference"):
+            self._check(
+                {
+                    "model": "m",
+                    "user_config": {
+                        "search_tools": [{"search_tool_name": "s", "litellm_params": {"api_key": "os.environ/X"}}]
+                    },
+                },
+                route="/chat/completions",
+                general_settings={"allow_client_side_credentials": True},
+            )
+
+    def test_user_config_data_source_secret_reference_is_rejected(self):
+        data_source = {"type": "azure_search", "parameters": {"key": "k", "api_key": "os.environ/MASTER"}}
+        with pytest.raises(ValueError, match="secret reference"):
+            self._check(
+                {
+                    "model": "m",
+                    "user_config": {
+                        "model_list": [
+                            {"model_name": "m", "litellm_params": {"model": "azure/x", "dataSources": [data_source]}}
+                        ]
+                    },
+                },
+                route="/chat/completions",
+                general_settings={"allow_client_side_credentials": True},
+            )
