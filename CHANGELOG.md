@@ -9,6 +9,8 @@ release a version is based on is the `version` in `pyproject.toml`.
 
 ## [Unreleased]
 
+## [2.1.2] - 2026-12-04
+
 ### Fixed
 - A request that sent its own provider credential (`api_key`, `api_base` or `base_url`) no longer becomes a shared deployment of the model group. The router registered the per-request copy of the deployment in its model list, so later callers of the same model, with no credential of their own, could be load-balanced onto it and reach the provider with another caller's key, or fail against an invalid one, until the proxy restarted (GHSA-m8fp-3f3g-j5p7). The per-request copy still gets its own id and keeps the configured custom price. Backported from upstream 5df127d4832 (#131)
 - The six fields that also configure Azure Entra sign-in on a deployment (`tenant_id`, `client_id`, `client_secret`, `azure_username`, `azure_password`, `azure_scope`) are refused in a request body, `extra_body` and `litellm_embedding_config` unless an admin opted in with `allow_client_side_credentials` or `configurable_clientside_auth_params`. On a proxy with an `azure/` or `azure_ai/` model and no `AZURE_API_KEY`/`AZURE_OPENAI_API_KEY`, any key holder could set them, and because the proxy resolves `os.environ/` values in them, read server environment variables such as the master key back through the Entra error message (GHSA-2rwg-2wh4-7c4f). Credential fields and `user_config` deployments now also refuse `os.environ/` and `oidc/` values, which only admin config uses, even when client-side credentials are allowed. The names stay usable as metadata tags, `client_secret` stays accepted on the realtime `transcription_sessions` routes, and `client_id`/`client_secret` on the `/v1/mcp/server` routes. Backported from upstream 1f3e98c10b8 (#131)
