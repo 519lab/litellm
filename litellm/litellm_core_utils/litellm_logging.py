@@ -565,9 +565,9 @@ class Logging(LiteLLMLoggingBaseClass):
                 "call_type": str(self.call_type),
                 "litellm_call_id": self.litellm_call_id,
                 "completion_start_time": self.completion_start_time,
-                "standard_callback_dynamic_params": self.standard_callback_dynamic_params,
                 **self.optional_params,
                 **additional_params,
+                "standard_callback_dynamic_params": self.standard_callback_dynamic_params,
             }
         )
 

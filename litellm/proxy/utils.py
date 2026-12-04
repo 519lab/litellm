@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
+from types import MappingProxyType
 from typing import (
     TYPE_CHECKING,
     Any,
@@ -398,6 +399,47 @@ class _CallbackCapabilities:
     # avoids the per-request ``get_custom_logger_compatible_class`` walk for
     # every string entry in ``litellm.callbacks``.
     resolved_callbacks: Tuple[Any, ...] = field(default_factory=tuple)
+
+
+_PROXY_ONLY_ERROR_LOGGED_FIELDS: Final = frozenset(
+    ("model", "messages", "input", "prompt", "user", "stream", "litellm_call_id")
+)
+
+
+def _as_str_mapping(value: object) -> Mapping[str, object]:
+    return value if isinstance(value, Mapping) else {}
+
+
+def _proxy_only_error_logged_metadata_keys(*, authenticated: bool, past_pre_call: bool) -> frozenset[str]:
+    return frozenset(
+        key
+        for key, logged in (("tags", authenticated), ("standard_logging_guardrail_information", past_pre_call))
+        if logged
+    )
+
+
+def _is_logged_metadata_value(key: str, value: object) -> bool:
+    return key != "tags" or (isinstance(value, list) and all(isinstance(item, str) for item in value))
+
+
+def _proxy_only_error_log_fields(
+    request_data: Mapping[str, object], logged_metadata_keys: frozenset[str]
+) -> Mapping[str, object]:
+    metadata_fields: Final = {
+        key: {
+            name: value
+            for name, value in _as_str_mapping(request_data[key]).items()
+            if name in logged_metadata_keys and _is_logged_metadata_value(name, value)
+        }
+        for key in ("metadata", "litellm_metadata")
+        if isinstance(request_data.get(key), Mapping)
+    }
+    return MappingProxyType(
+        {
+            **{key: value for key, value in request_data.items() if key in _PROXY_ONLY_ERROR_LOGGED_FIELDS},
+            **metadata_fields,
+        }
+    )
 
 
 class ProxyLogging:
@@ -2040,6 +2082,7 @@ class ProxyLogging:
                 user_api_key_dict=user_api_key_dict,
                 route=route,
                 original_exception=original_exception,
+                error_type=error_type,
             )
 
         # Lift the first-handoff instant onto request_data (top-level
@@ -2141,6 +2184,7 @@ class ProxyLogging:
         user_api_key_dict: UserAPIKeyAuth,
         route: Optional[str] = None,
         original_exception: Optional[Exception] = None,
+        error_type: ProxyErrorTypes | None = None,
     ):
         """
         Handle logging for proxy only errors by calling `litellm_logging_obj.async_failure_handler`
@@ -2148,19 +2192,26 @@ class ProxyLogging:
         Is triggered when self._is_proxy_only_error() returns True
         """
         litellm_logging_obj: Optional[Logging] = request_data.get("litellm_logging_obj", None)
+        logged_fields: Final = _proxy_only_error_log_fields(
+            request_data,
+            _proxy_only_error_logged_metadata_keys(
+                authenticated=error_type != ProxyErrorTypes.auth_error,
+                past_pre_call=litellm_logging_obj is not None,
+            ),
+        )
+        user_api_key_logged_metadata: Final = LiteLLMProxyRequestSetup.get_sanitized_user_information_from_key(
+            user_api_key_dict=user_api_key_dict
+        )
         if litellm_logging_obj is None:
             from litellm._uuid import uuid
 
             request_data["litellm_call_id"] = str(uuid.uuid4())
-            user_api_key_logged_metadata = LiteLLMProxyRequestSetup.get_sanitized_user_information_from_key(
-                user_api_key_dict=user_api_key_dict
-            )
 
             litellm_logging_obj, data = litellm.utils.function_setup(
                 original_function=route or "IGNORE_THIS",
                 rules_obj=litellm.utils.Rules(),
                 start_time=datetime.now(),
-                **request_data,
+                **{**logged_fields, "litellm_call_id": request_data["litellm_call_id"]},
             )
             if "metadata" not in request_data:
                 request_data["metadata"] = {}
@@ -2172,17 +2223,31 @@ class ProxyLogging:
             _litellm_params = {}
 
             litellm_param_keys = LoggedLiteLLMParams.__annotations__.keys()
-            for k, v in request_data.items():
+            for k, v in logged_fields.items():
                 if k in litellm_param_keys:
                     _litellm_params[k] = v
                 elif k not in ("model", "user", "litellm_logging_obj"):
                     _optional_params[k] = v
 
+            existing_litellm_params: Final = _as_str_mapping(litellm_logging_obj.litellm_params)
+            litellm_params: Final = {
+                **_litellm_params,
+                **{
+                    key: {
+                        **_as_str_mapping(existing_litellm_params.get(key)),
+                        **_as_str_mapping(_litellm_params.get(key)),
+                        **user_api_key_logged_metadata,
+                    }
+                    for key in ("metadata", "litellm_metadata")
+                    if key == "metadata" or key in _litellm_params
+                },
+            }
+
             litellm_logging_obj.update_environment_variables(
                 model=request_data.get("model", ""),
                 user=request_data.get("user", ""),
                 optional_params=_optional_params,
-                litellm_params=_litellm_params,
+                litellm_params=litellm_params,
             )
 
             input: Union[list, str, dict] = ""
