@@ -6029,3 +6029,20 @@ def test_clientside_credential_deployment_keeps_the_configured_custom_price():
     assert len(router.get_model_list()) == 1
     assert litellm.model_cost[clone.model_info.id]["input_cost_per_token"] == 0.5
     assert litellm.model_cost[clone.model_info.id]["output_cost_per_token"] == 1.5
+
+
+def test_register_deployment_pricing_registers_custom_price_without_adding_a_deployment():
+    router = litellm.Router(model_list=[])
+    deployment = litellm.types.router.Deployment(
+        model_name="priced-model",
+        litellm_params=litellm.types.router.LiteLLM_Params(
+            model="openai/gpt-4o", input_cost_per_token=0.25, output_cost_per_token=0.75
+        ),
+        model_info={"id": "unregistered-deployment"},
+    )
+
+    litellm.Router._register_deployment_pricing(deployment=deployment)
+
+    assert litellm.model_cost["unregistered-deployment"]["input_cost_per_token"] == 0.25
+    assert litellm.model_cost["unregistered-deployment"]["output_cost_per_token"] == 0.75
+    assert router.get_model_list() == []
