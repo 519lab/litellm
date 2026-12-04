@@ -10,7 +10,7 @@ release a version is based on is the `version` in `pyproject.toml`.
 ## [Unreleased]
 
 ### Fixed
-- Security dependency bumps that turn the OSV scan green again on `develop` and every pull request; it had failed since 2026-12-02 on newly published advisories. The `mlflow` extra moves mlflow, mlflow-skinny and mlflow-tracing from 3.17.2 to 3.18.0 (GHSA-wqmh-qccw-pqwf). Both npm manifests override cross-spawn to 7.1.0 (GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh), and the dashboard's own overrides move minimatch from 11.0.1 to 11.0.9, matching the root manifest (GHSA-c859-jr93-m5j4, GHSA-cf2h-pxjq-68xw), and ws from 8.21.0 to 8.23.0 (GHSA-37g9-w4hg-h9qr). The npm packages are development dependencies only
+- Security dependency bumps that turn the OSV scan green again on `develop` and every pull request; it had failed since 2026-12-02 on newly published advisories. The `mlflow` extra moves mlflow, mlflow-skinny and mlflow-tracing from 3.17.2 to 3.18.0 (GHSA-wqmh-qccw-pqwf). Both npm manifests override cross-spawn to 7.1.0 (GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh), and the dashboard's own overrides move minimatch from 11.0.1 to 11.0.9, matching the root manifest (GHSA-c859-jr93-m5j4, GHSA-cf2h-pxjq-68xw), and ws from 8.21.0 to 8.23.0 (GHSA-37g9-w4hg-h9qr). The npm packages are development dependencies only (#133)
 
 ## [2.1.1] - 2026-11-23
 
