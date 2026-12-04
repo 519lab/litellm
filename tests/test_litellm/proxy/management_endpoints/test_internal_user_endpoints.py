@@ -3645,3 +3645,35 @@ async def test_user_update_without_password_does_not_revoke_sessions(mocker):
     revoke = await _run_user_update(mocker, UpdateUserRequest(user_id="user-1", user_alias="renamed"), caller)
 
     revoke.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_bulk_update_all_users_rejects_a_password(mocker):
+    from fastapi import HTTPException
+
+    from litellm.proxy.management_endpoints.internal_user_endpoints import bulk_user_update
+    from litellm.types.proxy.management_endpoints.internal_user_endpoints import BulkUpdateUserRequest
+
+    prisma_client = mocker.MagicMock()
+    prisma_client.db.litellm_usertable.find_many = mocker.AsyncMock(return_value=[])
+    prisma_client.db.litellm_usertable.update_many = mocker.AsyncMock()
+    mocker.patch("litellm.proxy.proxy_server.prisma_client", prisma_client)
+
+    with pytest.raises(HTTPException) as exc_info:
+        await bulk_user_update(
+            data=BulkUpdateUserRequest(all_users=True, user_updates={"password": "same-password-for-all"}),
+            user_api_key_dict=UserAPIKeyAuth(user_role=LitellmUserRoles.PROXY_ADMIN, user_id="admin"),
+        )
+
+    assert exc_info.value.status_code == 400
+    prisma_client.db.litellm_usertable.find_many.assert_not_called()
+    prisma_client.db.litellm_usertable.update_many.assert_not_called()
+
+
+def test_user_update_request_password_hidden_from_repr():
+    from litellm.proxy._types import UpdateUserRequestNoUserIDorEmail
+
+    request = UpdateUserRequestNoUserIDorEmail(password="plaintext-secret")
+
+    assert "plaintext-secret" not in repr(request)
+    assert "plaintext-secret" not in str(request)

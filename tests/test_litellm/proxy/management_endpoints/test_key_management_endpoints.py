@@ -15263,3 +15263,41 @@ async def test_set_spend_counter_sets_floor_marker(monkeypatch):
     keys_written = {c.kwargs.get("key") or c.args[0] for c in calls}
     assert "spend:key:abc" in keys_written
     assert "spend_db_floor:spend:key:abc" in keys_written
+
+
+@pytest.mark.parametrize(
+    ("key_owner", "caller", "allowed"),
+    [(None, None, False), ("", "", False), ("alice", None, False), ("alice", "bob", False), ("alice", "alice", True)],
+)
+@pytest.mark.asyncio
+async def test_key_info_access_by_owner_requires_a_real_shared_owner(key_owner, caller, allowed):
+    from litellm.proxy._types import LiteLLM_VerificationToken
+    from litellm.proxy.management_endpoints.key_management_endpoints import _can_user_query_key_info
+
+    other_key = LiteLLM_VerificationToken(token="hashed-other-key", user_id=key_owner)
+    caller_auth = UserAPIKeyAuth(api_key="sk-caller-key", user_id=caller, user_role=LitellmUserRoles.INTERNAL_USER)
+
+    assert (
+        await _can_user_query_key_info(user_api_key_dict=caller_auth, key="hashed-other-key", key_info=other_key)
+        is allowed
+    )
+
+
+@pytest.mark.asyncio
+async def test_ownerless_key_can_read_its_own_info_by_plaintext_key(monkeypatch):
+    from litellm.proxy._types import LiteLLM_VerificationToken, hash_token
+    from litellm.proxy.management_endpoints.key_management_endpoints import info_key_fn
+
+    plaintext_key = "sk-ownerless-key-123"
+    own_row = LiteLLM_VerificationToken(token=hash_token(plaintext_key), user_id=None)
+    prisma_client = MagicMock()
+    prisma_client.db.litellm_verificationtoken.find_unique = AsyncMock(return_value=own_row)
+    prisma_client.db.litellm_objectpermissiontable.find_unique = AsyncMock(return_value=None)
+    monkeypatch.setattr("litellm.proxy.proxy_server.prisma_client", prisma_client)
+
+    result = await info_key_fn(
+        key=plaintext_key,
+        user_api_key_dict=UserAPIKeyAuth(api_key=plaintext_key, user_id=None, user_role=LitellmUserRoles.INTERNAL_USER),
+    )
+
+    assert result["key"] == plaintext_key
