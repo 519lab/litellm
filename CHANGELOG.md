@@ -9,6 +9,13 @@ release a version is based on is the `version` in `pyproject.toml`.
 
 ## [Unreleased]
 
+## [3.0.1] - 2026-12-04
+
+### Fixed
+- The semantic cache now keeps each key's, team's and organization's entries apart on `/v1/responses`, `/v1/messages`, batches and files. On those routes the proxy files the caller's identity under `litellm_metadata`, which the cache never read, so every caller shared one bucket per model and a similar prompt from another key was answered with the first key's cached response. The cache reads both `metadata` and `litellm_metadata` now, as upstream does since 16db51e2cfc. Because a caller can write its own `metadata` on these routes, the proxy also strips a caller-supplied `user_api_key` from both metadata dicts, as it already did for every `user_api_key_*` field, so a caller cannot claim another key's cache bucket by sending that key's hash. Entries cached before the upgrade on these routes sit in the old shared bucket and are no longer served (#141)
+- Calling an MCP tool on a server the key may not use returns a 403 that says only that the call is not allowed. The message used to print the key's allowed MCP server configs whole, including their `authentication_token`, `client_secret`, AWS keys, private keys, `env` and `static_headers`. `MCPServer` also prints only its id, name, transport and auth type now, so a log line or error message cannot print those fields either. Backported from upstream 050cef5f1fc (#141)
+- `deployment/valkey-compose-with-search.yaml` uses `valkey/valkey-bundle` 9.2.0, which loads the search module; the `valkey/valkey-search` image it named can no longer be pulled. `config_examples/semantic-cache.yaml` sets `similarity_threshold`, the key the cache reads, in place of `redis_semantic_cache_similarity_threshold`, so a proxy started from it no longer fails at startup with `similarity_threshold must be provided` (#141)
+
 ## [3.0.0] - 2026-12-04
 
 ### Fixed

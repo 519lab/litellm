@@ -1,6 +1,8 @@
 import logging
 import re
 
+import pytest
+
 from litellm.caching.caching import Cache
 from litellm.types.caching import LiteLLMCacheType
 from litellm.types.utils import Embedding, EmbeddingResponse, Usage
@@ -121,6 +123,43 @@ def test_semantic_cache_key_isolates_tenants():
     )
     assert key_a != key_b
     assert key_a != key_team
+
+
+@pytest.mark.parametrize(
+    "placement",
+    [
+        lambda tenant: {"litellm_metadata": tenant},
+        lambda tenant: {"litellm_params": {"litellm_metadata": tenant}},
+        lambda tenant: {"litellm_params": {"metadata": tenant}},
+    ],
+    ids=["litellm_metadata", "litellm_params.litellm_metadata", "litellm_params.metadata"],
+)
+def test_semantic_cache_key_isolates_tenants_wherever_the_proxy_files_identity(placement):
+    cache = _semantic_cache()
+    key_a = cache.get_cache_key(model="gpt-4o-mini", input="What color is the sky?", **placement({"user_api_key": "hash-A"}))
+    key_b = cache.get_cache_key(model="gpt-4o-mini", input="What color is the sky?", **placement({"user_api_key": "hash-B"}))
+    key_team = cache.get_cache_key(
+        model="gpt-4o-mini",
+        input="What color is the sky?",
+        **placement({"user_api_key": "hash-A", "user_api_key_team_id": "team-1"}),
+    )
+    assert len({key_a, key_b, key_team}) == 3
+
+
+def test_semantic_cache_key_reads_each_tenant_field_from_the_first_dict_that_has_it():
+    cache = _semantic_cache()
+    split = cache.get_cache_key(
+        model="gpt-4o-mini",
+        input="hi",
+        metadata={"user_api_key_team_id": "team-1"},
+        litellm_metadata={"user_api_key": "hash-A", "user_api_key_team_id": "team-2"},
+    )
+    together = cache.get_cache_key(
+        model="gpt-4o-mini",
+        input="hi",
+        metadata={"user_api_key": "hash-A", "user_api_key_team_id": "team-1"},
+    )
+    assert split == together
 
 
 def test_semantic_cache_key_still_separates_models_and_params():
