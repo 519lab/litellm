@@ -6,6 +6,10 @@
   background-image: linear-gradient(100deg, var(--primary), var(--grad-solid-to));
 }
 
+@utility bg-grad-y {
+  background-image: linear-gradient(180deg, var(--grad-from), var(--grad-to));
+}
+
 @utility text-grad {
   background-image: linear-gradient(100deg, var(--grad-from), var(--grad-to));
   background-clip: text;

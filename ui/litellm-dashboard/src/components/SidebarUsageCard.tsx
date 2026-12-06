@@ -2,7 +2,7 @@ import { useLicenseInfo } from "@/app/(dashboard)/hooks/license/useLicenseInfo";
 import { formatExpirationStatus } from "@/utils/licenseUtils";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { Meter, MeterIndicator, MeterLabel, MeterTrack } from "@/components/ui/meter";
+import { Meter, MeterIndicator, MeterLabel, MeterTrack, meterTone } from "@/components/ui/meter";
 import { useQuery } from "@tanstack/react-query";
 import { Award, ChevronDown, Loader2 } from "lucide-react";
 import { getRemainingUsers } from "./networking";
@@ -19,14 +19,7 @@ interface MeterData {
   total: number;
 }
 
-const meterTone = (pct: number): "default" | "warning" | "over" => {
-  if (pct > 100) return "over";
-  if (pct >= 80) return "warning";
-  return "default";
-};
-
 const UsageMeter = ({ label, used, total }: MeterData) => {
-  const pct = total > 0 ? (used / total) * 100 : 0;
   return (
     <Meter value={used} max={total} aria-valuetext={`${used.toLocaleString()} of ${total.toLocaleString()}`}>
       <div className="flex items-baseline justify-between gap-2">
@@ -37,7 +30,7 @@ const UsageMeter = ({ label, used, total }: MeterData) => {
         </span>
       </div>
       <MeterTrack>
-        <MeterIndicator tone={meterTone(pct)} />
+        <MeterIndicator tone={meterTone(used, total)} />
       </MeterTrack>
     </Meter>
   );

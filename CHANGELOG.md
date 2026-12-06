@@ -9,7 +9,11 @@ release a version is based on is the `version` in `pyproject.toml`.
 
 ## [Unreleased]
 
+### Added
+- Proxy admins and view-only admins see a telemetry rail under the dashboard header with three readouts. Live traffic shows requests per second over the last 60 seconds with a sparkline and the error rate, read from `GET /global/activity/live` every 5 seconds while the tab is visible, along with the reporting delay that endpoint returns; with spend logs disabled it says so instead of showing zero. Spend this month shows the proxy-wide total since the 1st, with a meter against `litellm_settings.max_budget` when one is set. Model health counts healthy, failing and stale models from the stored results behind `GET /health/latest` and names the failing ones; it never runs a live `/health` check, so opening the dashboard costs no provider calls (#153)
+
 ### Changed
+- The dashboard sidebar is narrower (232px) with monospaced group labels, denser 32px items, a gradient active marker and a gradient right edge, and the header search field is wider and labeled for pages and requests. The page background grid now shows behind the content area (#153)
 - The admin dashboard has a new look and opens in dark mode by default. Every page picks up a deep-space dark theme and a violet-tinted light theme, a violet to cyan accent, magenta for AI entry points, and brighter status colors for success, warning, error and info, along with Space Grotesk headings, Inter body text and JetBrains Mono for code. Body text and button labels keep at least 4.5:1 contrast in both themes. A theme you already picked in the account menu is kept; only people who never chose one move from following the system setting to dark (#147)
 
 ### Fixed

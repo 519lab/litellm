@@ -1,7 +1,9 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../../tests/test-utils";
-import Sidebar, { menuGroups, getBreadcrumb } from "./leftnav";
+import Sidebar from "./leftnav";
+import { menuGroups } from "./SidebarNav/navConfig";
+import { getBreadcrumb } from "./SidebarNav/navLookup";
 
 vi.mock("../utils/roles", () => {
   return {
