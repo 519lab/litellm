@@ -1,7 +1,9 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { readUsageTotals, UsageStatStrip, type UsageTotals } from "./UsageStatStrip";
+import type { DailyData } from "@/components/UsagePage/types";
+import { UsageStatStrip } from "./UsageStatStrip";
+import { readUsageTotals, type UsageTotals } from "./usageTotals";
 
 const TOTALS: UsageTotals = {
   spend: 125.75,
@@ -26,11 +28,31 @@ const EMPTY_TOTALS: UsageTotals = {
 
 const RANGE = { from: new Date(2026, 7, 15), to: new Date(2026, 7, 22) };
 
-const renderReady = (totals: UsageTotals, maxBudget: number | null = null) =>
+const dayOf = (date: string, spend: number, api_requests: number, failed_requests: number): DailyData => ({
+  date,
+  metrics: {
+    spend,
+    api_requests,
+    failed_requests,
+    successful_requests: api_requests - failed_requests,
+    total_tokens: 0,
+    prompt_tokens: 0,
+    completion_tokens: 0,
+    cache_read_input_tokens: 0,
+    cache_creation_input_tokens: 0,
+  },
+  breakdown: { models: {}, model_groups: {}, mcp_servers: {}, providers: {}, api_keys: {}, entities: {} },
+});
+
+const DAYS = [dayOf("2026-08-15", 100, 1000, 40), dayOf("2026-08-16", 25.75, 500, 10)];
+
+const renderReady = (totals: UsageTotals, maxBudget: number | null = null, previous: UsageTotals | null = null) =>
   render(
     <UsageStatStrip
       status={{ kind: "ready" }}
       totals={totals}
+      previous={previous}
+      days={DAYS}
       maxBudget={maxBudget}
       dateRange={RANGE}
       onRetry={vi.fn()}
@@ -43,6 +65,8 @@ describe("UsageStatStrip", () => {
       <UsageStatStrip
         status={{ kind: "loading" }}
         totals={TOTALS}
+        previous={null}
+        days={DAYS}
         maxBudget={null}
         dateRange={RANGE}
         onRetry={vi.fn()}
@@ -60,6 +84,8 @@ describe("UsageStatStrip", () => {
       <UsageStatStrip
         status={{ kind: "error", message: "boom" }}
         totals={TOTALS}
+        previous={null}
+        days={DAYS}
         maxBudget={null}
         dateRange={RANGE}
         onRetry={onRetry}
@@ -141,6 +167,57 @@ describe("UsageStatStrip", () => {
     expect(screen.getByText("45,000")).toBeInTheDocument();
     expect(screen.getByText("Cache Write Tokens")).toBeInTheDocument();
     expect(screen.getByText("200")).toBeInTheDocument();
+  });
+
+  it("shows the error rate as a headline figure", () => {
+    renderReady(TOTALS);
+
+    const summary = screen.getByLabelText("Usage summary");
+    expect(within(summary).getByText("Error Rate")).toBeInTheDocument();
+    expect(within(summary).getByText("3.33%")).toBeInTheDocument();
+  });
+
+  it("draws one sparkline per headline figure from the daily series", () => {
+    renderReady(TOTALS);
+
+    expect(screen.getByRole("img", { name: "Total Spend per day" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Total Requests per day" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Error Rate per day" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Avg Cost / Request per day" })).toBeInTheDocument();
+  });
+
+  it("compares each headline figure with the prior period, error rate in points", () => {
+    const previous: UsageTotals = { ...TOTALS, spend: 100, requests: 1000, failedRequests: 10 };
+    renderReady(TOTALS, null, previous);
+
+    const spend = screen.getByText("Total Spend").closest("div");
+    expect(spend).toHaveTextContent("up25.8%");
+    const requests = screen.getByText("Total Requests").closest("div");
+    expect(requests).toHaveTextContent("up50.0%");
+    expect(requests?.querySelector(".text-ok")).not.toBeNull();
+    const errors = screen.getByText("Error Rate").closest("div");
+    expect(errors).toHaveTextContent("up2.3 pt");
+    expect(errors?.querySelector(".text-err")).not.toBeNull();
+    expect(screen.getAllByText("vs prior 2 days")).toHaveLength(4);
+  });
+
+  it("marks a falling request count in the error tone", () => {
+    renderReady(TOTALS, null, { ...TOTALS, requests: 3000, failedRequests: 50 });
+
+    const requests = screen.getByText("Total Requests").closest("div");
+    expect(requests).toHaveTextContent("down50.0%");
+    expect(requests?.querySelector(".text-err")).not.toBeNull();
+  });
+
+  it("shows no comparison when the prior period had no requests or is unknown", () => {
+    const idle: UsageTotals = { ...TOTALS, requests: 0, spend: 0, failedRequests: 0 };
+    const { unmount } = renderReady(TOTALS, null, idle);
+    expect(screen.getAllByText("no prior data")).toHaveLength(4);
+    expect(screen.queryByText(/^up$|^down$/)).not.toBeInTheDocument();
+    unmount();
+
+    renderReady(TOTALS, null, null);
+    expect(screen.getAllByText("no prior data")).toHaveLength(4);
   });
 });
 

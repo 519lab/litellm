@@ -1,8 +1,10 @@
 import { useId } from "react";
+import { cn } from "@/lib/cva.config";
 
 interface SparklineProps {
   values: readonly number[];
   label: string;
+  className?: string;
 }
 
 const WIDTH = 96;
@@ -16,7 +18,7 @@ const points = (values: readonly number[]): string => {
     .join(" ");
 };
 
-export function Sparkline({ values, label }: SparklineProps) {
+export function Sparkline({ values, label, className }: SparklineProps) {
   const gradientId = useId();
   if (values.length === 0) return null;
   return (
@@ -24,7 +26,7 @@ export function Sparkline({ values, label }: SparklineProps) {
       role="img"
       aria-label={label}
       viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
-      className="h-6 w-24 flex-none overflow-visible"
+      className={cn("h-6 w-24 flex-none overflow-visible", className)}
       preserveAspectRatio="none"
     >
       <defs>
