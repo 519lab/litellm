@@ -10,9 +10,9 @@ const meterIndicatorVariants = cva({
   base: "h-full rounded-full transition-[width] duration-300",
   variants: {
     tone: {
-      default: "bg-primary",
-      warning: "bg-amber-500",
-      over: "bg-destructive",
+      default: "bg-grad",
+      warning: "bg-warn",
+      over: "bg-err",
     },
   },
   defaultVariants: { tone: "default" },

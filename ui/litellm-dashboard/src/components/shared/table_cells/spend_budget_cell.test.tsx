@@ -32,17 +32,17 @@ describe("SpendBudgetCell", () => {
 
   it("keeps the default tone below 80% usage", () => {
     const { container } = render(<SpendBudgetCell spend={50} maxBudget={100} />);
-    expect(indicator(container)?.className).toContain("bg-primary");
+    expect(indicator(container)?.className).toContain("bg-grad");
   });
 
   it("switches to the warning tone at 80% usage", () => {
     const { container } = render(<SpendBudgetCell spend={80} maxBudget={100} />);
-    expect(indicator(container)?.className).toContain("bg-amber-500");
+    expect(indicator(container)?.className).toContain("bg-warn");
   });
 
   it("switches to the over tone above 100% usage", () => {
     const { container } = render(<SpendBudgetCell spend={150} maxBudget={100} />);
-    expect(indicator(container)?.className).toContain("bg-destructive");
+    expect(indicator(container)?.className).toContain("bg-err");
   });
 
   it("falls back to the team budget and labels it", () => {

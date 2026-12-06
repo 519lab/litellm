@@ -7,7 +7,7 @@ describe("Button", () => {
   it("renders the default variant with cva-applied classes", () => {
     render(<Button>Save</Button>);
     const button = screen.getByRole("button", { name: "Save" });
-    expect(button).toHaveClass("bg-primary");
+    expect(button).toHaveClass("bg-grad-solid", "text-primary-foreground");
     expect(button).toHaveAttribute("data-slot", "button");
   });
 
@@ -26,7 +26,7 @@ describe("Button", () => {
     render(<Button className="bg-red-500">Override</Button>);
     const button = screen.getByRole("button", { name: "Override" });
     expect(button).toHaveClass("bg-red-500");
-    expect(button).not.toHaveClass("bg-primary");
+    expect(button).not.toHaveClass("bg-grad-solid");
   });
 
   it("renders the element passed via the render prop with button semantics", () => {
@@ -34,7 +34,14 @@ describe("Button", () => {
     const button = screen.getByRole("button", { name: "Docs" });
     expect(button.tagName).toBe("A");
     expect(button).toHaveAttribute("href", "https://docs.litellm.ai");
-    expect(button).toHaveClass("bg-primary");
+    expect(button).toHaveClass("bg-grad-solid");
+  });
+
+  it("renders the ai variant on the magenta accent without the primary gradient", () => {
+    render(<Button variant="ai">Ask the gateway</Button>);
+    const button = screen.getByRole("button", { name: "Ask the gateway" });
+    expect(button).toHaveClass("bg-accent-2/10", "border-accent-2/40", "text-foreground");
+    expect(button).not.toHaveClass("bg-grad-solid");
   });
 
   it("forwards refs to the underlying button element", () => {

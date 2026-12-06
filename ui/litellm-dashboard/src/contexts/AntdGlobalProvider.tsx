@@ -6,13 +6,15 @@ import { useTheme } from "next-themes";
 import { StyleProvider } from "@ant-design/cssinjs";
 import { setNotificationInstance } from "@/components/molecules/notifications_manager";
 import { setMessageInstance } from "@/components/molecules/message_manager";
+import { antdTokens } from "@/lib/theme/antdTokens";
 
 export default function AntdGlobalProvider({ children }: { children: React.ReactNode }) {
   const [notificationApi, notificationContextHolder] = notification.useNotification();
   const [messageApi, messageContextHolder] = message.useMessage();
   const initialized = useRef(false);
   const { resolvedTheme } = useTheme();
-  const algorithm = resolvedTheme === "dark" ? antdTheme.darkAlgorithm : antdTheme.defaultAlgorithm;
+  const scheme = resolvedTheme === "dark" ? "dark" : "light";
+  const algorithm = scheme === "dark" ? antdTheme.darkAlgorithm : antdTheme.defaultAlgorithm;
 
   useEffect(() => {
     if (!initialized.current) {
@@ -24,7 +26,7 @@ export default function AntdGlobalProvider({ children }: { children: React.React
 
   return (
     <StyleProvider layer>
-      <ConfigProvider theme={{ cssVar: true, algorithm }}>
+      <ConfigProvider theme={{ cssVar: true, algorithm, token: antdTokens(scheme) }}>
         {notificationContextHolder}
         {messageContextHolder}
         {children}

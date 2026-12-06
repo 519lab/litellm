@@ -9,6 +9,12 @@ release a version is based on is the `version` in `pyproject.toml`.
 
 ## [Unreleased]
 
+### Changed
+- The admin dashboard has a new look and opens in dark mode by default. Every page picks up a deep-space dark theme and a violet-tinted light theme, a violet to cyan accent, magenta for AI entry points, and brighter status colors for success, warning, error and info, along with Space Grotesk headings, Inter body text and JetBrains Mono for code. Body text and button labels keep at least 4.5:1 contrast in both themes. A theme you already picked in the account menu is kept; only people who never chose one move from following the system setting to dark (#147)
+
+### Fixed
+- The Add Model form no longer offers a "None" credential with a `null` value, which antd rejects with a console warning on every visit to Models + Endpoints. The Existing Credentials field now starts empty with its placeholder and can be cleared as before (#147)
+
 ### Added
 - `GET /global/activity/live` reports the proxy-wide request rate over a trailing window, for the dashboard's upcoming live telemetry readout. It counts spend log rows, so the number is right across every worker and instance, and returns the total and failed requests, requests per second, error rate and a per-bucket series (by default the last 60 seconds in 10 second buckets, adjustable with `window_seconds` up to 900 and `bucket_seconds`). Spend logs are written in batches every `proxy_batch_write_at` seconds plus up to 5 seconds of jitter, so the window ends that long before now (15 seconds by default) and the response says so in `lag_seconds`. When spend logs are disabled or no database is connected it answers `available: false` rather than a misleading zero. Each proxy worker reuses its result for 5 seconds, so any number of open dashboards cost at most one query per worker per interval. Only proxy admins, view-only admins and keys holding the `get_spend_routes` permission may call it, since the counts cover every key and team (#145)
 
