@@ -91,7 +91,7 @@ describe("SidebarUsageCard", () => {
     await waitFor(() => expect(screen.queryByRole("meter")).not.toBeInTheDocument());
   });
 
-  it("flags over-limit usage with a destructive, capped indicator", async () => {
+  it("flags over-limit usage with an error-toned, capped indicator", async () => {
     mockGetRemainingUsers.mockResolvedValue(OVER_LIMIT_DATA);
 
     const { container } = renderWithClient(
@@ -100,7 +100,7 @@ describe("SidebarUsageCard", () => {
 
     await screen.findByRole("meter");
     const indicator = container.querySelector('[data-slot="meter-indicator"]');
-    expect(indicator).toHaveClass("bg-destructive");
+    expect(indicator).toHaveClass("bg-err");
     expect(indicator).toHaveStyle({ width: "100%" });
   });
 
