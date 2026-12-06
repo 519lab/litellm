@@ -5,6 +5,7 @@ import { useUIConfig } from "@/app/(dashboard)/hooks/uiConfig/useUIConfig";
 import LoadingScreen from "@/components/common_components/LoadingScreen";
 import { exchangeLoginCode, getProxyBaseUrl, switchToWorkerUrl } from "@/components/networking";
 import { Label } from "@/components/ui/label";
+import { ThemeProvider, useTheme } from "@/contexts/ThemeContext";
 import { clearTokenCookies, getCookieFromDocument } from "@/utils/cookieUtils";
 import { isJwtExpired } from "@/utils/jwtUtils";
 import { consumeReturnUrl, getLoginUrl, getReturnUrl, isValidReturnUrl } from "@/utils/returnUrlUtils";
@@ -23,6 +24,7 @@ function LoginPageContent() {
   const loginMutation = useLogin();
   const router = useRouter();
   const { workers, selectWorker } = useWorker();
+  const { logoUrl } = useTheme();
   const [selectedWorkerId, setSelectedWorkerId] = useState<string | null>(null);
 
   // Pre-select worker from URL param (e.g. /ui/login?worker=team-b)
@@ -157,7 +159,7 @@ function LoginPageContent() {
     return <LoadingScreen />;
   }
 
-  const logoSrc = `${getProxyBaseUrl()}/get_image`;
+  const logoSrc = logoUrl || `${getProxyBaseUrl()}/get_image`;
 
   if (uiConfig && uiConfig.admin_ui_disabled) {
     return <AdminUiDisabled logoSrc={logoSrc} />;
@@ -209,5 +211,9 @@ function LoginPageContent() {
 }
 
 export default function LoginPage() {
-  return <LoginPageContent />;
+  return (
+    <ThemeProvider>
+      <LoginPageContent />
+    </ThemeProvider>
+  );
 }

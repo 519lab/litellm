@@ -43,6 +43,13 @@ vi.mock("@/app/(dashboard)/hooks/login/useLogin", () => ({
   })),
 }));
 
+const mockTheme = vi.hoisted(() => ({ logoUrl: null as string | null }));
+
+vi.mock("@/contexts/ThemeContext", () => ({
+  ThemeProvider: ({ children }: { children: React.ReactNode }) => children,
+  useTheme: () => ({ logoUrl: mockTheme.logoUrl, setLogoUrl: vi.fn(), faviconUrl: null, setFaviconUrl: vi.fn() }),
+}));
+
 vi.mock("@/hooks/useWorker", () => ({
   useWorker: vi.fn(() => ({
     isControlPlane: false,
@@ -424,6 +431,21 @@ describe("LoginPage form", () => {
     renderLoginForm({ mutate: vi.fn(), error: new Error("Invalid credentials") });
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Invalid credentials");
+  });
+
+  it("shows the UI theme logo when one is set and the proxy logo otherwise", async () => {
+    mockTheme.logoUrl = "https://example.com/brand.svg";
+    renderLoginForm({ mutate: vi.fn(), error: null });
+    expect(await screen.findByRole("img", { name: "LiteLLM" })).toHaveAttribute("src", "https://example.com/brand.svg");
+  });
+
+  it("falls back to the proxy logo without a UI theme logo", async () => {
+    mockTheme.logoUrl = null;
+    renderLoginForm({ mutate: vi.fn(), error: null });
+    expect(await screen.findByRole("img", { name: "LiteLLM" })).toHaveAttribute(
+      "src",
+      "http://localhost:4000/get_image",
+    );
   });
 
   it("reveals and hides the password", async () => {
