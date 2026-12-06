@@ -9,6 +9,9 @@ release a version is based on is the `version` in `pyproject.toml`.
 
 ## [Unreleased]
 
+### Fixed
+- Security dependency bumps that turn the OSV scan green again on `develop` and every pull request. filelock moves from 4.2.4 to 4.3.2 in `uv.lock` (30 advisories, fixed in 4.3.0), and the npm overrides in both manifests move cross-spawn from 7.1.0 to 7.1.1 and minimatch from 11.0.9 to 11.0.10. The npm packages are development dependencies only (#149)
+
 ### Added
 - `GET /global/activity/live` reports the proxy-wide request rate over a trailing window, for the dashboard's upcoming live telemetry readout. It counts spend log rows, so the number is right across every worker and instance, and returns the total and failed requests, requests per second, error rate and a per-bucket series (by default the last 60 seconds in 10 second buckets, adjustable with `window_seconds` up to 900 and `bucket_seconds`). Spend logs are written in batches every `proxy_batch_write_at` seconds plus up to 5 seconds of jitter, so the window ends that long before now (15 seconds by default) and the response says so in `lag_seconds`. When spend logs are disabled or no database is connected it answers `available: false` rather than a misleading zero. Each proxy worker reuses its result for 5 seconds, so any number of open dashboards cost at most one query per worker per interval. Only proxy admins, view-only admins and keys holding the `get_spend_routes` permission may call it, since the counts cover every key and team (#145)
 
