@@ -1,6 +1,6 @@
 "use client";
 
-import { Meter, MeterIndicator, MeterTrack } from "@/components/ui/meter";
+import { Meter, MeterIndicator, MeterTrack, meterTone } from "@/components/ui/meter";
 import { formatNumberWithCommas, getSpendString } from "@/utils/dataUtils";
 
 interface SpendBudgetCellProps {
@@ -9,18 +9,11 @@ interface SpendBudgetCellProps {
   teamMaxBudget?: number | null;
 }
 
-const meterTone = (pct: number): "default" | "warning" | "over" => {
-  if (pct > 100) return "over";
-  if (pct >= 80) return "warning";
-  return "default";
-};
-
 export function SpendBudgetCell({ spend, maxBudget, teamMaxBudget }: SpendBudgetCellProps) {
   const spendValue = typeof spend === "number" && !Number.isNaN(spend) ? spend : 0;
   const budget = maxBudget ?? teamMaxBudget ?? null;
   const isTeamBudget = maxBudget == null && teamMaxBudget != null;
   const hasBudget = typeof budget === "number" && budget > 0;
-  const pct = hasBudget ? (spendValue / budget) * 100 : 0;
 
   const spendText = spendValue > 0 ? getSpendString(spendValue, 4) : "$0.00";
   const budgetLabel =
@@ -35,7 +28,7 @@ export function SpendBudgetCell({ spend, maxBudget, teamMaxBudget }: SpendBudget
       {hasBudget && (
         <Meter value={spendValue} max={budget} aria-valuetext={`${spendText} of $${formatNumberWithCommas(budget)}`}>
           <MeterTrack>
-            <MeterIndicator tone={meterTone(pct)} />
+            <MeterIndicator tone={meterTone(spendValue, budget)} />
           </MeterTrack>
         </Meter>
       )}

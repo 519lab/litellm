@@ -79,4 +79,11 @@ const MeterIndicator = React.forwardRef<
 ));
 MeterIndicator.displayName = "MeterIndicator";
 
-export { Meter, MeterLabel, MeterValue, MeterTrack, MeterIndicator };
+const meterTone = (value: number, max: number): "default" | "warning" | "over" => {
+  const pct = max > 0 ? (value / max) * 100 : 0;
+  if (pct > 100) return "over";
+  if (pct >= 80) return "warning";
+  return "default";
+};
+
+export { Meter, MeterLabel, MeterValue, MeterTrack, MeterIndicator, meterTone };

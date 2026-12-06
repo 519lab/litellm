@@ -2,6 +2,9 @@
 
 import React, { Suspense, useState, useRef, useEffect } from "react";
 import { DashboardHeader } from "@/components/DashboardHeader";
+import { TelemetryRail } from "@/components/TelemetryRail/TelemetryRail";
+import useAuthorized from "@/app/(dashboard)/hooks/useAuthorized";
+import { isAdminRole } from "@/utils/roles";
 import Navbar from "@/components/navbar";
 import LoadingScreen from "@/components/common_components/LoadingScreen";
 import { ThemeProvider } from "@/contexts/ThemeContext";
@@ -98,6 +101,7 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
   const searchParams = useSearchParams();
   const pathname = usePathname();
   const { accessToken } = useAuth();
+  const { userRole } = useAuthorized();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const { mode } = usePluginMode();
 
@@ -129,7 +133,7 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
   // sidebar owns its own scroll and the content column scrolls independently,
   // so the page can't be dragged past the end of the nav.
   return (
-    <div className="flex h-screen overflow-hidden bg-background">
+    <div className="flex h-screen overflow-hidden">
       <SidebarProvider
         setPage={navigateToPage}
         defaultSelectedKey={page}
@@ -138,6 +142,7 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
       />
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         <DashboardHeader page={page} />
+        <TelemetryRail enabled={Boolean(accessToken) && isAdminRole(userRole)} />
         <DebugWarningBanner accessToken={accessToken} />
         <main className="min-w-0 flex-1 overflow-y-auto">{children}</main>
       </div>

@@ -21,7 +21,7 @@ vi.mock("@/utils/migratedPages", () => ({ migratedHref: (seg: string) => `/ui/${
 vi.mock("@/hooks/useWorker", () => ({ useWorker: () => ({ isControlPlane: false, selectedWorker: null }) }));
 vi.mock("@/components/Navbar/NotificationsBell/NotificationsBell", () => ({ NotificationsBell: () => null }));
 vi.mock("@/app/(dashboard)/hooks/useAuthorized", () => ({ default: () => ({ userRole: "Admin" }) }));
-vi.mock("@/components/leftnav", () => ({
+vi.mock("@/components/SidebarNav/navLookup", () => ({
   getBreadcrumb: (page: string) => ({ section: "Gateway", title: page === "logs" ? "Logs" : page }),
   navEntriesForRole: () => [{ key: "logs", label: "Logs", section: "Gateway", href: "/ui/logs" }],
 }));
