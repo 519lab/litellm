@@ -187,6 +187,21 @@ describe("AddModelForm", () => {
     expect(await screen.findByRole("heading", { name: "Add Model" })).toBeInTheDocument();
   });
 
+  it("leaves Existing Credentials empty with its placeholder instead of a null-valued option", async () => {
+    const mockUseAuthorized = vi.mocked(await import("@/app/(dashboard)/hooks/useAuthorized"));
+    mockUseAuthorized.default.mockReturnValue(mockAuthorizedUser("proxy_admin", "user-1", true));
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    renderWithProviders(<AddModelForm {...createTestProps()} />);
+
+    expect(await screen.findByText("Select or search for existing credentials")).toBeInTheDocument();
+    const nullOptionWarnings = consoleError.mock.calls.filter((args) =>
+      String(args[0]).includes("should not be `null`"),
+    );
+    expect(nullOptionWarnings).toHaveLength(0);
+    consoleError.mockRestore();
+  });
+
   it("should show proxy admin only (not team admin) - should not see Select Team dropdown unless switch is toggled", async () => {
     const mockUseAuthorized = vi.mocked(await import("@/app/(dashboard)/hooks/useAuthorized"));
     mockUseAuthorized.default.mockReturnValue(mockAuthorizedUser("proxy_admin", "user-1", true));

@@ -1,0 +1,76 @@
+@utility bg-grad {
+  background-image: linear-gradient(100deg, var(--grad-from), var(--grad-to));
+}
+
+@utility bg-grad-solid {
+  background-image: linear-gradient(100deg, var(--primary), var(--grad-solid-to));
+}
+
+@utility text-grad {
+  background-image: linear-gradient(100deg, var(--grad-from), var(--grad-to));
+  background-clip: text;
+  color: transparent;
+}
+
+@utility border-grad {
+  border: 1px solid transparent;
+  background:
+    linear-gradient(var(--card), var(--card)) padding-box,
+    linear-gradient(100deg, var(--grad-from), var(--grad-to)) border-box;
+}
+
+@utility glass {
+  background-color: var(--glass);
+  backdrop-filter: blur(14px) saturate(1.2);
+}
+
+@utility glow {
+  box-shadow:
+    0 0 0 1px color-mix(in oklab, var(--grad-from) 22%, transparent),
+    0 10px 36px -10px var(--glow);
+}
+
+@keyframes aurora-drift {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-4%, 3%, 0) scale(1.08);
+  }
+}
+
+@layer base {
+  body {
+    background-image: linear-gradient(var(--grid-line) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+    background-size: 32px 32px;
+    background-attachment: fixed;
+  }
+
+  body::before {
+    content: "";
+    position: fixed;
+    inset: -20% -10% auto;
+    height: 70vh;
+    z-index: -1;
+    pointer-events: none;
+    background: radial-gradient(40% 60% at 20% 30%, var(--aurora-1), transparent 70%),
+      radial-gradient(35% 55% at 70% 20%, var(--aurora-2), transparent 70%),
+      radial-gradient(30% 50% at 50% 60%, var(--aurora-3), transparent 70%);
+    animation: aurora-drift 20s ease-in-out infinite;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    letter-spacing: -0.01em;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    body::before {
+      animation: none;
+    }
+  }
+}

@@ -9,7 +9,11 @@ release a version is based on is the `version` in `pyproject.toml`.
 
 ## [Unreleased]
 
+### Changed
+- The admin dashboard has a new look and opens in dark mode by default. Every page picks up a deep-space dark theme and a violet-tinted light theme, a violet to cyan accent, magenta for AI entry points, and brighter status colors for success, warning, error and info, along with Space Grotesk headings, Inter body text and JetBrains Mono for code. Body text and button labels keep at least 4.5:1 contrast in both themes. A theme you already picked in the account menu is kept; only people who never chose one move from following the system setting to dark (#147)
+
 ### Fixed
+- The Add Model form no longer offers a "None" credential with a `null` value, which antd rejects with a console warning on every visit to Models + Endpoints. The Existing Credentials field now starts empty with its placeholder and can be cleared as before (#147)
 - Security dependency bumps that turn the OSV scan green again on `develop` and every pull request. filelock moves from 4.2.4 to 4.3.2 in `uv.lock` (30 advisories, fixed in 4.3.0), and the npm overrides in both manifests move cross-spawn from 7.1.0 to 7.1.1 and minimatch from 11.0.9 to 11.0.10. The npm packages are development dependencies only (#149)
 
 ### Added
