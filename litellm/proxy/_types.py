@@ -636,6 +636,7 @@ class LiteLLMRoutes(enum.Enum):
         # global spend
         "/global/spend/logs",
         "/global/spend",
+        "/global/activity/live",
         "/global/spend/keys",
         "/global/spend/teams",
         "/global/spend/end_users",
