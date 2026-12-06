@@ -123,7 +123,7 @@ const Sidebar_: React.FC<SidebarProps> = ({
                     aria-expanded={open}
                     aria-controls={`sidebar-group-${groupKey}`}
                     onClick={() => toggleGroup(groupKey)}
-                    className="flex w-full cursor-pointer items-center justify-between rounded-md px-2 pt-3 pb-1.5 font-mono text-[10.5px] font-medium tracking-[0.14em] text-muted-foreground uppercase outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring group-data-[collapsed=true]/sidebar:hidden"
+                    className="flex w-full cursor-pointer items-center justify-between rounded-md px-2 pt-3 pb-1.5 eyebrow text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring group-data-[collapsed=true]/sidebar:hidden"
                   >
                     <span>{group.groupLabel}</span>
                     <ChevronRight className={cn("size-3.5 transition-transform", open && "rotate-90")} />

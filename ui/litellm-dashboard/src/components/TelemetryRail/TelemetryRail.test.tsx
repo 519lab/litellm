@@ -1,20 +1,21 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, focusManager } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { fetchMock, routes } = vi.hoisted(() => {
+const { fetchMock, routes, statuses } = vi.hoisted(() => {
   const routes = new Map<string, unknown>();
+  const statuses = new Map<string, number>();
   const fetchMock = vi.fn(async (input: Request) => {
     const path = new URL(input.url).pathname;
     if (!routes.has(path)) return new Response(JSON.stringify({ error: "no route" }), { status: 404 });
     return new Response(JSON.stringify(routes.get(path)), {
-      status: 200,
+      status: statuses.get(path) ?? 200,
       headers: { "Content-Type": "application/json" },
     });
   });
   globalThis.fetch = fetchMock as unknown as typeof fetch;
-  return { fetchMock, routes };
+  return { fetchMock, routes, statuses };
 });
 
 import { TelemetryRail } from "./TelemetryRail";
@@ -47,6 +48,7 @@ const health = {
 
 const setRoutes = (overrides: Record<string, unknown> = {}) => {
   routes.clear();
+  statuses.clear();
   routes.set("/global/activity/live", live);
   routes.set("/user/daily/activity/aggregated", { results: [], metadata: { total_spend: 123.45 } });
   routes.set("/global/spend", { spend: 400, max_budget: 500 });
@@ -145,5 +147,50 @@ describe("TelemetryRail", () => {
     const { container } = renderRail(false);
     expect(container).toBeEmptyDOMElement();
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("TelemetryRail live polling", () => {
+  const liveRequests = (): number => requestedPaths().filter((p) => p === "/global/activity/live").length;
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
+    vi.setSystemTime(NOW);
+    fetchMock.mockClear();
+    setRoutes();
+    focusManager.setFocused(true);
+  });
+
+  afterEach(() => {
+    focusManager.setFocused(undefined);
+    vi.useRealTimers();
+  });
+
+  it("polls every 5 seconds while the tab is visible", async () => {
+    renderRail();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(liveRequests()).toBe(1);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(liveRequests()).toBe(3);
+  });
+
+  it("pauses while the tab is hidden and resumes when it is shown again", async () => {
+    renderRail();
+    await vi.advanceTimersByTimeAsync(100);
+    focusManager.setFocused(false);
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(liveRequests()).toBe(1);
+    focusManager.setFocused(true);
+    await vi.advanceTimersByTimeAsync(5_100);
+    expect(liveRequests()).toBeGreaterThan(1);
+  });
+
+  it("stops polling once the session is rejected, so a dead tab cannot inflate the error rate", async () => {
+    statuses.set("/global/activity/live", 401);
+    renderRail();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(liveRequests()).toBe(1);
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(liveRequests()).toBe(1);
   });
 });

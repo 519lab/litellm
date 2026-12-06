@@ -84,7 +84,7 @@ const SidebarGroupLabel = React.forwardRef<HTMLDivElement, React.ComponentPropsW
       ref={ref}
       data-slot="sidebar-group-label"
       className={cn(
-        "px-2 pt-3 pb-1.5 font-mono text-[10.5px] font-medium tracking-[0.14em] text-muted-foreground uppercase group-data-[collapsed=true]/sidebar:hidden",
+        "px-2 pt-3 pb-1.5 eyebrow text-muted-foreground group-data-[collapsed=true]/sidebar:hidden",
         className,
       )}
       {...props}

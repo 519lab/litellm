@@ -21,7 +21,7 @@ interface TelemetryRailProps {
 
 const Cell = ({ label, children, className }: { label: string; children: ReactNode; className?: string }) => (
   <section aria-label={label} className={cn("flex min-w-0 flex-col justify-center gap-1 px-4 py-2", className)}>
-    <p className="font-mono text-[10.5px] font-medium tracking-[0.14em] text-muted-foreground uppercase">{label}</p>
+    <p className="eyebrow text-muted-foreground">{label}</p>
     {children}
   </section>
 );
