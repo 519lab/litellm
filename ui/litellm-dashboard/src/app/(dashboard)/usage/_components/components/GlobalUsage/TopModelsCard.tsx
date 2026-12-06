@@ -18,7 +18,7 @@ const VIEW_LABELS: Record<ModelView, { title: string; toggle: string }> = {
   individual: { title: "Top Litellm Models", toggle: "Litellm Model Name" },
 };
 const HEADERS = ["Model", "Spend", "", "Requests", "Failed", "Tokens"] as const;
-const NUMERIC = "px-4 text-right font-mono tabular-nums";
+const NUMERIC = "px-3 text-right font-mono tabular-nums";
 
 const isModelView = (value: unknown): value is ModelView => value === "groups" || value === "individual";
 
@@ -63,14 +63,14 @@ export function TopModelsCard({ results, loading, isReloading }: TopModelsCardPr
         <ChartLoader isDateChanging={isReloading} />
       ) : (
         <div className="max-h-[600px] overflow-auto">
-          <table className="w-full min-w-[560px] text-[13px]">
+          <table className="w-full text-[13px]">
             <thead>
               <tr className="text-left">
                 {HEADERS.map((header, index) => (
                   <th
                     key={header || "bar"}
                     scope="col"
-                    className={`eyebrow h-9 border-b border-border px-4 font-normal text-muted-foreground ${
+                    className={`eyebrow h-9 border-b border-border px-3 font-normal text-muted-foreground ${
                       index === 0 || index === 2 ? "" : "text-right"
                     }`}
                   >
@@ -82,11 +82,11 @@ export function TopModelsCard({ results, loading, isReloading }: TopModelsCardPr
             <tbody>
               {rows.map((row) => (
                 <tr key={row.key} className="border-b border-border last:border-b-0 hover:bg-muted/50">
-                  <td className="h-10 max-w-64 truncate px-4 font-mono font-medium" title={row.key}>
+                  <td className="h-10 max-w-56 truncate px-3 font-mono font-medium" title={row.key}>
                     {row.key}
                   </td>
                   <td className={NUMERIC}>${formatNumberWithCommas(row.spend, 2)}</td>
-                  <td className="w-[24%] px-4">
+                  <td className="w-[22%] px-3">
                     <div className="h-1.5 overflow-hidden rounded-full bg-muted">
                       <div
                         className="bg-grad h-full rounded-full"

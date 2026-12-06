@@ -35,6 +35,8 @@ describe("TopKeyView", () => {
   const mockTransformKeyInfo = vi.mocked(transformKeyInfo.transformKeyInfo);
 
   const mockAuth = {
+    isLoading: false,
+    isAuthorized: true,
     token: "mock-token",
     accessToken: "test-token",
     userId: "user-1",
@@ -46,6 +48,8 @@ describe("TopKeyView", () => {
   };
 
   const mockSetTopKeysLimit = vi.fn();
+
+  const oneKey = [{ api_key: "sk-alpha", key_alias: "alpha", spend: 42 }];
 
   const baseProps = {
     topKeys: [],
@@ -64,17 +68,17 @@ describe("TopKeyView", () => {
 
   it("should render", () => {
     render(<TopKeyView {...baseProps} />);
-    expect(screen.getByRole("button", { name: "Table View" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Table View" })).toBeInTheDocument();
   });
 
   it("should display table view button", () => {
     render(<TopKeyView {...baseProps} />);
-    expect(screen.getByRole("button", { name: "Table View" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Table View" })).toBeInTheDocument();
   });
 
   it("should display chart view button", () => {
     render(<TopKeyView {...baseProps} />);
-    expect(screen.getByRole("button", { name: "Chart View" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Chart View" })).toBeInTheDocument();
   });
 
   it("should display base table column headers", () => {
@@ -120,15 +124,17 @@ describe("TopKeyView", () => {
 
   it("should switch to chart view when chart view button is clicked", async () => {
     const user = userEvent.setup();
-    render(<TopKeyView {...baseProps} />);
+    render(<TopKeyView {...baseProps} topKeys={oneKey} />);
+    expect(await screen.findByText("$42.00")).toBeInTheDocument();
 
-    const chartViewButton = screen.getByRole("button", { name: "Chart View" });
+    const chartViewButton = screen.getByRole("tab", { name: "Chart View" });
     await user.click(chartViewButton);
 
-    expect(chartViewButton).toHaveClass("bg-blue-100");
+    expect(chartViewButton).toHaveAttribute("aria-selected", "true");
+    expect(screen.queryByText("$42.00")).not.toBeInTheDocument();
   });
 
-  it("renders cyan bars with truncated aliases in chart view and opens the key info modal on bar click", async () => {
+  it("renders chart-token bars with truncated aliases in chart view and opens the key info modal on bar click", async () => {
     const mockKeyInfo = { key: "info" };
     const mockTransformedData = { transformed: "data" } as unknown as KeyResponse;
     mockKeyInfoV1Call.mockResolvedValue(mockKeyInfo);
@@ -148,11 +154,11 @@ describe("TopKeyView", () => {
       />,
     );
 
-    await user.click(screen.getByRole("button", { name: "Chart View" }));
+    await user.click(screen.getByRole("tab", { name: "Chart View" }));
 
     const bars = container.querySelectorAll("path.recharts-rectangle");
     expect(bars).toHaveLength(1);
-    expect(bars[0].getAttribute("fill")).toBe("var(--color-cyan-500, #06b6d4)");
+    expect(bars[0].getAttribute("fill")).toBe("var(--chart-1)");
     expect(screen.getAllByText("A Very Lon...").length).toBeGreaterThan(0);
 
     fireEvent.click(bars[0]);
@@ -169,15 +175,18 @@ describe("TopKeyView", () => {
 
   it("should switch to table view when table view button is clicked", async () => {
     const user = userEvent.setup();
-    render(<TopKeyView {...baseProps} />);
+    render(<TopKeyView {...baseProps} topKeys={oneKey} />);
+    expect(await screen.findByText("$42.00")).toBeInTheDocument();
 
-    const chartViewButton = screen.getByRole("button", { name: "Chart View" });
-    const tableViewButton = screen.getByRole("button", { name: "Table View" });
+    const chartViewButton = screen.getByRole("tab", { name: "Chart View" });
+    const tableViewButton = screen.getByRole("tab", { name: "Table View" });
 
     await user.click(chartViewButton);
+    expect(screen.queryByText("$42.00")).not.toBeInTheDocument();
     await user.click(tableViewButton);
 
-    expect(tableViewButton).toHaveClass("bg-blue-100");
+    expect(tableViewButton).toHaveAttribute("aria-selected", "true");
+    expect(await screen.findByText("$42.00")).toBeInTheDocument();
   });
 
   it("should call setTopKeysLimit when limit is changed via Segmented control", async () => {

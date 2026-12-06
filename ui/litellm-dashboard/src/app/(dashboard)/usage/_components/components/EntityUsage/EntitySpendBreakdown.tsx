@@ -31,7 +31,8 @@ function EntityTooltip({ payload, active }: ChartTooltipProps) {
 }
 
 export function EntitySpendBreakdown({ entityLabel, rows }: EntitySpendBreakdownProps) {
-  const chartRows = rows.slice(0, CHART_ROWS).map((row) => ({ ...row, label: shortName(row.name) }));
+  const spent = rows.filter((row) => row.spend > 0);
+  const chartRows = spent.slice(0, CHART_ROWS).map((row) => ({ ...row, label: shortName(row.name) }));
 
   return (
     <UsagePanel
@@ -62,7 +63,7 @@ export function EntitySpendBreakdown({ entityLabel, rows }: EntitySpendBreakdown
           customTooltip={EntityTooltip}
         />
         <div className="h-52 overflow-y-auto">
-          <UsageBreakdownTable label={entityLabel} rows={rows.filter((row) => row.spend > 0)} spendDecimals={4} />
+          <UsageBreakdownTable label={entityLabel} rows={spent} spendDecimals={4} />
         </div>
       </div>
     </UsagePanel>
