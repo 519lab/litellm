@@ -3,7 +3,10 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { DailyData } from "@/components/UsagePage/types";
 import { UsageStatStrip } from "./UsageStatStrip";
-import { readUsageTotals, type UsageTotals } from "./usageTotals";
+import { type PriorPeriod, readUsageTotals, type UsageTotals } from "./usageTotals";
+
+const UNAVAILABLE: PriorPeriod = { kind: "unavailable" };
+const ready = (totals: UsageTotals): PriorPeriod => ({ kind: "ready", totals });
 
 const TOTALS: UsageTotals = {
   spend: 125.75,
@@ -46,7 +49,7 @@ const dayOf = (date: string, spend: number, api_requests: number, failed_request
 
 const DAYS = [dayOf("2026-08-15", 100, 1000, 40), dayOf("2026-08-16", 25.75, 500, 10)];
 
-const renderReady = (totals: UsageTotals, maxBudget: number | null = null, previous: UsageTotals | null = null) =>
+const renderReady = (totals: UsageTotals, maxBudget: number | null = null, previous: PriorPeriod = UNAVAILABLE) =>
   render(
     <UsageStatStrip
       status={{ kind: "ready" }}
@@ -65,7 +68,7 @@ describe("UsageStatStrip", () => {
       <UsageStatStrip
         status={{ kind: "loading" }}
         totals={TOTALS}
-        previous={null}
+        previous={UNAVAILABLE}
         days={DAYS}
         maxBudget={null}
         dateRange={RANGE}
@@ -84,7 +87,7 @@ describe("UsageStatStrip", () => {
       <UsageStatStrip
         status={{ kind: "error", message: "boom" }}
         totals={TOTALS}
-        previous={null}
+        previous={UNAVAILABLE}
         days={DAYS}
         maxBudget={null}
         dateRange={RANGE}
@@ -188,7 +191,7 @@ describe("UsageStatStrip", () => {
 
   it("compares each headline figure with the prior period, error rate in points", () => {
     const previous: UsageTotals = { ...TOTALS, spend: 100, requests: 1000, failedRequests: 10 };
-    renderReady(TOTALS, null, previous);
+    renderReady(TOTALS, null, ready(previous));
 
     const spend = screen.getByText("Total Spend").closest("div");
     expect(spend).toHaveTextContent("up25.8%");
@@ -202,7 +205,7 @@ describe("UsageStatStrip", () => {
   });
 
   it("marks a falling request count in the error tone", () => {
-    renderReady(TOTALS, null, { ...TOTALS, requests: 3000, failedRequests: 50 });
+    renderReady(TOTALS, null, ready({ ...TOTALS, requests: 3000, failedRequests: 50 }));
 
     const requests = screen.getByText("Total Requests").closest("div");
     expect(requests).toHaveTextContent("down50.0%");
@@ -211,13 +214,20 @@ describe("UsageStatStrip", () => {
 
   it("shows no comparison when the prior period had no requests or is unknown", () => {
     const idle: UsageTotals = { ...TOTALS, requests: 0, spend: 0, failedRequests: 0 };
-    const { unmount } = renderReady(TOTALS, null, idle);
+    const { unmount } = renderReady(TOTALS, null, ready(idle));
     expect(screen.getAllByText("no prior data")).toHaveLength(4);
     expect(screen.queryByText(/^up$|^down$/)).not.toBeInTheDocument();
     unmount();
 
-    renderReady(TOTALS, null, null);
+    renderReady(TOTALS, null, UNAVAILABLE);
     expect(screen.getAllByText("no prior data")).toHaveLength(4);
+  });
+
+  it("says the comparison is still loading instead of claiming there is no prior data", () => {
+    renderReady(TOTALS, null, { kind: "loading" });
+    expect(screen.getAllByText("comparing with prior period")).toHaveLength(4);
+    expect(screen.queryByText("no prior data")).not.toBeInTheDocument();
+    expect(screen.queryByText(/^up$|^down$/)).not.toBeInTheDocument();
   });
 });
 

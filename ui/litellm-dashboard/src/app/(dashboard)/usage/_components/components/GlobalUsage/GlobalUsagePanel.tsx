@@ -10,7 +10,7 @@ import { fillDailyGaps } from "../../usageAggregates";
 import EndpointUsage from "../EndpointUsage/EndpointUsage";
 import UsageAIChatPanel from "../UsageAIChatPanel";
 import { UsageStatStrip, type UsageStatStripStatus } from "../UsageStatStrip/UsageStatStrip";
-import { readUsageTotals, type UsageTotals } from "../UsageStatStrip/usageTotals";
+import { type PriorPeriod, readUsageTotals } from "../UsageStatStrip/usageTotals";
 import type { DateRange } from "../UsageToolbar/UsageToolbar";
 import { CostOverview } from "./CostOverview";
 
@@ -20,7 +20,7 @@ interface GlobalUsagePanelProps {
   loading: boolean;
   isReloading: boolean;
   status: UsageStatStripStatus;
-  previous: UsageTotals | null;
+  previous: PriorPeriod;
   maxBudget: number | null;
   dateValue: DateRange;
   teams: Team[];

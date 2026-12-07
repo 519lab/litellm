@@ -21,38 +21,39 @@ describe("usePriorPeriodTotals", () => {
 
     const { result } = renderHook(() => usePriorPeriodTotals({ ...QUERY, enabled: true }));
 
-    await waitFor(() => expect(result.current).not.toBeNull());
-    expect(result.current).toMatchObject({ spend: 12.5, requests: 40 });
+    expect(result.current).toEqual({ kind: "loading" });
+    await waitFor(() => expect(result.current.kind).toBe("ready"));
+    expect(result.current).toMatchObject({ kind: "ready", totals: { spend: 12.5, requests: 40 } });
     const [token, from, to, userId] = aggregated.mock.calls[0];
     expect([token, isoDay(from), isoDay(to), userId]).toEqual(["sk-admin", "2026-11-24", "2026-11-30", "u-1"]);
   });
 
-  it("makes no request while disabled", () => {
+  it("makes no request and reports no comparison while disabled", () => {
     const { result } = renderHook(() => usePriorPeriodTotals({ ...QUERY, enabled: false }));
 
-    expect(result.current).toBeNull();
+    expect(result.current).toEqual({ kind: "unavailable" });
     expect(aggregated).not.toHaveBeenCalled();
   });
 
-  it("returns null when the prior period cannot be loaded", async () => {
+  it("settles on unavailable when the prior period cannot be loaded", async () => {
     aggregated.mockRejectedValue(new Error("boom"));
 
     const { result } = renderHook(() => usePriorPeriodTotals({ ...QUERY, enabled: true }));
 
-    await waitFor(() => expect(aggregated).toHaveBeenCalled());
-    expect(result.current).toBeNull();
+    expect(result.current).toEqual({ kind: "loading" });
+    await waitFor(() => expect(result.current).toEqual({ kind: "unavailable" }));
   });
 
-  it("drops totals from a previous range once the range changes", async () => {
+  it("goes back to loading once the range changes instead of keeping the old totals", async () => {
     aggregated.mockResolvedValueOnce({ results: [], metadata: { total_api_requests: 1 } });
     aggregated.mockReturnValueOnce(new Promise(() => {}));
     const { result, rerender } = renderHook((props) => usePriorPeriodTotals(props), {
       initialProps: { ...QUERY, enabled: true },
     });
-    await waitFor(() => expect(result.current).not.toBeNull());
+    await waitFor(() => expect(result.current.kind).toBe("ready"));
 
     rerender({ ...QUERY, startTime: new Date(2026, 10, 1), enabled: true });
 
-    expect(result.current).toBeNull();
+    expect(result.current).toEqual({ kind: "loading" });
   });
 });

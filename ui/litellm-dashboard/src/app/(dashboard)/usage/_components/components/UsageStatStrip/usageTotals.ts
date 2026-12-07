@@ -26,7 +26,13 @@ export const readUsageTotals = (metadata: Record<string, unknown>): UsageTotals 
   cacheWriteTokens: numberOrZero(metadata.total_cache_creation_input_tokens),
 });
 
-export type Change = { kind: "none" } | { kind: "percent"; value: number } | { kind: "points"; value: number };
+export type Change =
+  | { kind: "none" }
+  | { kind: "pending" }
+  | { kind: "percent"; value: number }
+  | { kind: "points"; value: number };
+
+export type PriorPeriod = { kind: "loading" } | { kind: "unavailable" } | { kind: "ready"; totals: UsageTotals };
 
 const NONE: Change = { kind: "none" };
 
@@ -45,9 +51,13 @@ export interface PeriodChanges {
 }
 
 const NO_CHANGES: PeriodChanges = { spend: NONE, requests: NONE, errorRate: NONE, averageCost: NONE };
+const PENDING: Change = { kind: "pending" };
+const PENDING_CHANGES: PeriodChanges = { spend: PENDING, requests: PENDING, errorRate: PENDING, averageCost: PENDING };
 
-export const periodChanges = (current: UsageTotals, previous: UsageTotals | null): PeriodChanges => {
-  if (previous === null || previous.requests === 0) return NO_CHANGES;
+export const periodChanges = (current: UsageTotals, prior: PriorPeriod): PeriodChanges => {
+  if (prior.kind === "loading") return PENDING_CHANGES;
+  if (prior.kind === "unavailable" || prior.totals.requests === 0) return NO_CHANGES;
+  const previous = prior.totals;
   return {
     spend: percentChange(current.spend, previous.spend),
     requests: percentChange(current.requests, previous.requests),

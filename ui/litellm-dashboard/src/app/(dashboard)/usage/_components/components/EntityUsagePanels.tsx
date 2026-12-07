@@ -69,7 +69,13 @@ export function EntityUsagePanels(props: EntityUsagePanelsProps) {
   return (
     <>
       {view === "tag" && <CredentialTagBanner />}
-      <EntityUsage accessToken={accessToken} entityType={view} entityList={entityLists[view]} dateValue={dateValue} />
+      <EntityUsage
+        key={view}
+        accessToken={accessToken}
+        entityType={view}
+        entityList={entityLists[view]}
+        dateValue={dateValue}
+      />
     </>
   );
 }

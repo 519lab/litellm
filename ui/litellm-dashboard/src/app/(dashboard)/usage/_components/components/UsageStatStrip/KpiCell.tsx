@@ -26,8 +26,13 @@ const toneFor = (tone: ChangeTone, rising: boolean): keyof typeof TONE_CLASS => 
   return rising === (tone === "up-is-good") ? "good" : "bad";
 };
 
+const CHANGE_CAPTION: Partial<Record<Change["kind"], string>> = {
+  none: "no prior data",
+  pending: "comparing with prior period",
+};
+
 function ChangeBadge({ change, tone }: { change: Change; tone: ChangeTone }) {
-  if (change.kind === "none") return null;
+  if (change.kind === "none" || change.kind === "pending") return null;
   const rising = change.value >= 0;
   const Arrow = rising ? ArrowUpRight : ArrowDownRight;
   const unit = change.kind === "points" ? " pt" : "%";
@@ -50,9 +55,7 @@ export function KpiCell({ label, value, change, tone, series, comparison }: KpiC
         <ChangeBadge change={change} tone={tone} />
       </dd>
       <dd className="flex items-end justify-between gap-3">
-        <span className="font-mono text-[11px] text-muted-foreground">
-          {change.kind === "none" ? "no prior data" : comparison}
-        </span>
+        <span className="font-mono text-[11px] text-muted-foreground">{CHANGE_CAPTION[change.kind] ?? comparison}</span>
         <Sparkline values={series} label={`${label} per day`} className="h-7 w-28" />
       </dd>
     </div>

@@ -7,7 +7,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import type { DailyData } from "@/components/UsagePage/types";
 import { formatNumberWithCommas } from "@/utils/dataUtils";
 import { KpiCell } from "./KpiCell";
-import { averageCost, dailySeries, errorRate, periodChanges, type UsageTotals } from "./usageTotals";
+import { averageCost, dailySeries, errorRate, periodChanges, type PriorPeriod, type UsageTotals } from "./usageTotals";
 
 export type UsageStatStripStatus = { kind: "loading" } | { kind: "error"; message: string } | { kind: "ready" };
 
@@ -20,7 +20,7 @@ export const usageStatStripStatus = (loading: boolean, error: string | null): Us
 export interface UsageStatStripProps {
   status: UsageStatStripStatus;
   totals: UsageTotals;
-  previous: UsageTotals | null;
+  previous: PriorPeriod;
   days: readonly DailyData[];
   maxBudget: number | null;
   dateRange: { from?: Date; to?: Date };
