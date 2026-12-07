@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { buildTimeline, formatMode, getRiskScore, matchCountLabel, modeMatches, riskTone } from "./guardrailEntry";
+import {
+  buildTimeline,
+  formatMode,
+  getRiskScore,
+  matchCountLabel,
+  modeMatches,
+  parseRequestTime,
+  riskTone,
+} from "./guardrailEntry";
 import type { GuardrailInformation } from "./guardrailTypes";
 
 const entry = (overrides: Partial<GuardrailInformation> = {}): GuardrailInformation => ({
@@ -72,7 +80,7 @@ describe("buildTimeline", () => {
       ["LLM call", 2000],
       ["During-call guardrail: during", 1000],
       ["Post-call guardrail: post", 2050],
-      ["Response returned", 2051],
+      ["Response returned", 2050],
     ]);
     expect(timeline.filter((item) => item.type === "guardrail").map((item) => item.isSuccess)).toEqual([
       false,
@@ -81,9 +89,22 @@ describe("buildTimeline", () => {
     ]);
   });
 
-  it("places the LLM call a second after the last pre-call guardrail when nothing runs after it", () => {
+  it("ends the LLM call and the response at the request's end when nothing runs after the model", () => {
+    const timeline = buildTimeline([entry({ end_time: 100.3 })], 100.76);
+
+    expect(timeline.map((item) => [item.type, item.offsetMs])).toEqual([
+      ["request", 0],
+      ["guardrail", 300],
+      ["llm", 760],
+      ["response", 760],
+    ]);
+  });
+
+  it("gives the LLM call no time rather than inventing one when the request end is unknown", () => {
     const timeline = buildTimeline([entry({ end_time: 100.3 })]);
-    expect(timeline.find((item) => item.type === "llm")?.offsetMs).toBe(1300);
+
+    expect(timeline.find((item) => item.type === "llm")?.offsetMs).toBeNull();
+    expect(timeline.find((item) => item.type === "response")?.offsetMs).toBe(300);
   });
 
   it("lists a multi-stage guardrail in each of its stages and treats logging-only as post-call", () => {
@@ -99,5 +120,13 @@ describe("buildTimeline", () => {
 
   it("is empty without entries", () => {
     expect(buildTimeline([])).toEqual([]);
+  });
+});
+
+describe("parseRequestTime", () => {
+  it("reads an offset timestamp as epoch seconds and ignores missing or invalid ones", () => {
+    expect(parseRequestTime("2026-12-07T01:40:29.255+00:00")).toBe(1796607629.255);
+    expect(parseRequestTime("not a date")).toBeUndefined();
+    expect(parseRequestTime(undefined)).toBeUndefined();
   });
 });

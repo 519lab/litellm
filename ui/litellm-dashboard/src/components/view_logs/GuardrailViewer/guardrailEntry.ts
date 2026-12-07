@@ -70,7 +70,8 @@ export const matchCountLabel = (entry: GuardrailInformation): string | null => {
 };
 
 export type TimelineEntry =
-  | { type: "request" | "response" | "llm"; label: string; offsetMs: number }
+  | { type: "request" | "response"; label: string; offsetMs: number }
+  | { type: "llm"; label: string; offsetMs: number | null }
   | { type: "guardrail"; label: string; offsetMs: number; isSuccess: boolean };
 
 const STAGES = [
@@ -82,7 +83,10 @@ const STAGES = [
   },
 ] as const;
 
-export const buildTimeline = (entries: readonly GuardrailInformation[]): readonly TimelineEntry[] => {
+export const buildTimeline = (
+  entries: readonly GuardrailInformation[],
+  requestEndTime?: number,
+): readonly TimelineEntry[] => {
   if (entries.length === 0) return [];
   const sorted = [...entries].sort((a, b) => (a.start_time ?? 0) - (b.start_time ?? 0));
   const baseTime = sorted[0].start_time;
@@ -96,16 +100,21 @@ export const buildTimeline = (entries: readonly GuardrailInformation[]): readonl
       isSuccess: isEntrySuccess(entry),
     }));
 
-  const lastPreEnd = pre.length > 0 ? Math.max(...pre.map((entry) => entry.end_time)) : baseTime;
   const firstPostStart = post.length > 0 ? Math.min(...post.map((entry) => entry.start_time)) : undefined;
-  const maxEnd = Math.max(...sorted.map((entry) => entry.end_time));
+  const llmEnd = firstPostStart ?? requestEndTime;
+  const responseTime = Math.max(requestEndTime ?? -Infinity, ...sorted.map((entry) => entry.end_time));
 
   return [
     { type: "request", label: "Request received", offsetMs: 0 },
     ...guardrailItems(pre, STAGES[0].label),
-    { type: "llm", label: "LLM call", offsetMs: offset(firstPostStart ?? lastPreEnd + 1) },
+    { type: "llm", label: "LLM call", offsetMs: llmEnd === undefined ? null : offset(llmEnd) },
     ...guardrailItems(during, STAGES[1].label),
     ...guardrailItems(post, STAGES[2].label),
-    { type: "response", label: "Response returned", offsetMs: offset(maxEnd) + 1 },
+    { type: "response", label: "Response returned", offsetMs: offset(responseTime) },
   ];
+};
+
+export const parseRequestTime = (value: string | undefined): number | undefined => {
+  const ms = value ? Date.parse(value) : Number.NaN;
+  return Number.isFinite(ms) ? ms / 1000 : undefined;
 };

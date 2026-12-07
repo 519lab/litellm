@@ -3,7 +3,7 @@ import { Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import CompliancePanel from "./CompliancePanel";
 import EvaluationCard from "./EvaluationCard";
-import { isEntrySuccess } from "./guardrailEntry";
+import { isEntrySuccess, parseRequestTime } from "./guardrailEntry";
 import type { GuardrailInformation } from "./guardrailTypes";
 import { SectionLabel, ShieldBadge, ToneChip } from "./GuardrailPrimitives";
 import RequestLifecycle from "./RequestLifecycle";
@@ -16,6 +16,7 @@ interface GuardrailViewerProps {
     user?: string;
     model?: string;
     startTime?: string;
+    endTime?: string;
     metadata?: Record<string, any>;
   };
 }
@@ -80,7 +81,7 @@ const GuardrailViewer = ({ data, accessToken, logEntry }: GuardrailViewerProps) 
       )}
 
       <div className="border-b border-border px-6 py-5">
-        <RequestLifecycle entries={entries} />
+        <RequestLifecycle entries={entries} requestEndTime={parseRequestTime(logEntry?.endTime)} />
       </div>
 
       <div className="px-6 py-5">

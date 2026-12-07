@@ -184,6 +184,18 @@ describe("GuardrailViewer", () => {
     expect(screen.getByText(/Post-call guardrail:/)).toBeInTheDocument();
   });
 
+  it("times the lifecycle from the request's own end", () => {
+    const data = makeGuardrailInformation({ start_time: 1796607628.4944, end_time: 1796607628.4946 });
+    renderWithProviders(
+      <GuardrailViewer data={data} logEntry={{ request_id: "r", endTime: "2026-12-07T01:40:29.2554+00:00" }} />,
+    );
+
+    const llmRow = screen.getByText("LLM call").closest("li");
+    const responseRow = screen.getByText("Response returned").closest("li");
+    expect(llmRow).toHaveTextContent("T+761ms");
+    expect(responseRow).toHaveTextContent("T+761ms");
+  });
+
   it("integration: renders with real Bedrock details without mocks", async () => {
     const user = userEvent.setup();
     const data = makeGuardrailInformation({

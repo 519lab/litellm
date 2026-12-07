@@ -10,8 +10,13 @@ function TimelineIcon({ item }: { item: TimelineEntry }) {
   return <Dot />;
 }
 
-export default function RequestLifecycle({ entries }: { entries: readonly GuardrailInformation[] }) {
-  const timeline = useMemo(() => buildTimeline(entries), [entries]);
+interface RequestLifecycleProps {
+  entries: readonly GuardrailInformation[];
+  requestEndTime?: number;
+}
+
+export default function RequestLifecycle({ entries, requestEndTime }: RequestLifecycleProps) {
+  const timeline = useMemo(() => buildTimeline(entries, requestEndTime), [entries, requestEndTime]);
 
   return (
     <div>
@@ -35,9 +40,11 @@ export default function RequestLifecycle({ entries }: { entries: readonly Guardr
                     {item.isSuccess ? "PASSED" : "FAILED"}
                   </ToneChip>
                 )}
-                <span className="ml-auto shrink-0 font-mono text-xs text-muted-foreground tabular-nums">
-                  T+{item.offsetMs}ms
-                </span>
+                {item.offsetMs != null && (
+                  <span className="ml-auto shrink-0 font-mono text-xs text-muted-foreground tabular-nums">
+                    T+{item.offsetMs}ms
+                  </span>
+                )}
               </div>
             </div>
           </li>

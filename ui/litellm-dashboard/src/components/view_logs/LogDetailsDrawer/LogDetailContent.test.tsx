@@ -5,7 +5,11 @@ import { LogDetailContent } from "./LogDetailContent";
 import type { LogEntry } from "../columns";
 
 vi.mock("../GuardrailViewer/GuardrailViewer", () => ({
-  default: ({ data }: { data: unknown }) => <div data-testid="guardrail-viewer">{JSON.stringify(data)}</div>,
+  default: ({ data, logEntry }: { data: unknown; logEntry?: { endTime?: string } }) => (
+    <div data-testid="guardrail-viewer" data-end-time={logEntry?.endTime}>
+      {JSON.stringify(data)}
+    </div>
+  ),
 }));
 
 const createLogEntry = (overrides: Partial<LogEntry> = {}): LogEntry =>
@@ -344,6 +348,7 @@ describe("LogDetailContent", () => {
 
     expect(screen.getByText("PII Filter")).toBeInTheDocument();
     expect(screen.getByText("2 masked")).toBeInTheDocument();
+    expect(screen.getByTestId("guardrail-viewer")).toHaveAttribute("data-end-time", "2025-11-14T00:00:01Z");
   });
 
   it("should display cache hit information when cache_hit is true", () => {
