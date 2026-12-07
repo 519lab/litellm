@@ -28,17 +28,10 @@ const CreatedKeyDisplay: React.FC<CreatedKeyDisplayProps> = ({ apiKey }) => {
         need to generate a new one.
       </p>
 
-      <p className="text-sm text-gray-600 mt-3 mb-1">Virtual Key:</p>
-      <div
-        style={{
-          background: "#f8f8f8",
-          padding: "10px",
-          borderRadius: "5px",
-          marginBottom: "10px",
-        }}
-      >
-        <pre style={{ wordWrap: "break-word", whiteSpace: "normal", margin: 0 }}>{apiKey}</pre>
-      </div>
+      <p className="mb-1 mt-3 text-sm text-muted-foreground">Virtual Key:</p>
+      <pre className="mb-2.5 whitespace-normal break-all rounded-md border border-border bg-muted p-2.5 font-mono text-sm text-foreground">
+        {apiKey}
+      </pre>
 
       <CopyToClipboard text={apiKey} onCopy={handleCopy}>
         <Button type="primary" style={{ marginTop: 12 }}>

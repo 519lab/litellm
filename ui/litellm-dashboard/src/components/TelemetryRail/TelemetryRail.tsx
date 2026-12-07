@@ -3,16 +3,9 @@
 import { useState, type ReactNode } from "react";
 import { Meter, MeterIndicator, MeterTrack, meterTone } from "@/components/ui/meter";
 import { cn } from "@/lib/cva.config";
+import { formatAgo } from "@/lib/formatAgo";
 import { Sparkline } from "@/components/ui/sparkline";
-import {
-  type HealthSummary,
-  errorTone,
-  formatAgo,
-  formatPercent,
-  formatRate,
-  formatUsd,
-  summarizeHealth,
-} from "./telemetry";
+import { type HealthSummary, errorTone, formatPercent, formatRate, formatUsd, summarizeHealth } from "./telemetry";
 import { useLatestHealth, useLiveActivity, useMonthSpend, useProxyBudget } from "./useTelemetry";
 
 interface TelemetryRailProps {

@@ -6,6 +6,7 @@ import { Popover, Typography } from "antd";
 
 import { DataTableMultiSortHeader, DataTableSortHeader, type DataTableSortField } from "@/components/shared/DataTable";
 import { Skeleton } from "@/components/ui/skeleton";
+import { formatAgo } from "@/lib/formatAgo";
 import {
   DateCell,
   IdCell,
@@ -31,7 +32,7 @@ const SPEND_BUDGET_SORT_FIELDS: DataTableSortField[] = [
   { id: "max_budget", label: "Budget" },
 ];
 
-const getKeyStatus = (key: KeyResponse): KeyStatus => {
+export const getKeyStatus = (key: KeyResponse): KeyStatus => {
   if (key.blocked === true) {
     const isScimBlocked = (key.metadata as Record<string, unknown> | null | undefined)?.scim_blocked === true;
     return {
@@ -46,7 +47,21 @@ const getKeyStatus = (key: KeyResponse): KeyStatus => {
   if (!Number.isNaN(expiresAt) && expiresAt < Date.now()) {
     return { tone: "warning", label: "Expired", tooltip: "This key has passed its expiry date." };
   }
+  if (typeof key.max_budget === "number" && key.max_budget > 0 && key.spend >= key.max_budget) {
+    return {
+      tone: "error",
+      label: "Over budget",
+      tooltip:
+        "Spend has reached this key's budget, so its requests are rejected until the budget resets or is raised.",
+    };
+  }
   return { tone: "success", label: "Active" };
+};
+
+export const keySubtitle = (key: KeyResponse, now: number): string => {
+  const lastActive = key.last_active ? Date.parse(key.last_active) : Number.NaN;
+  const activity = Number.isNaN(lastActive) ? "no recorded use" : `active ${formatAgo(lastActive, now)}`;
+  return key.key_name ? `${key.key_name} · ${activity}` : activity;
 };
 
 const UserPopoverCell = ({
@@ -71,7 +86,7 @@ const UserPopoverCell = ({
         { label: "User ID", value: userId },
       ].map(({ label, value }) => (
         <div key={label} className="flex flex-col min-w-0">
-          <span className="text-gray-400">{label}</span>
+          <span className="text-muted-foreground">{label}</span>
           {value ? (
             <Typography.Text className="font-mono text-xs" ellipsis={{ tooltip: value }} copyable>
               {value}
@@ -107,7 +122,7 @@ const InfoHeader = ({ label, tooltip }: { label: string; tooltip: string }) => (
   <span className="flex items-center gap-1">
     {label}
     <Popover content={tooltip} trigger="hover">
-      <InfoCircleOutlined className="text-gray-400 text-xs cursor-help" />
+      <InfoCircleOutlined className="cursor-help text-xs text-muted-foreground" />
     </Popover>
   </span>
 );
@@ -145,16 +160,18 @@ export const getKeyTableColumns = ({
       const status = getKeyStatus(row.original);
       return (
         <IdentityCell
-          title={row.original.key_alias || "-"}
-          subtitle={row.original.key_name}
-          badge={
-            <StatusBadge
-              tone={status.tone}
-              label={status.label}
-              tooltip={status.tooltip}
-              dataTestId={`key-status-${row.original.token_id}`}
-            />
+          title={
+            <span className="flex min-w-0 items-center gap-2">
+              <span className="truncate">{row.original.key_alias || "-"}</span>
+              <StatusBadge
+                tone={status.tone}
+                label={status.label}
+                tooltip={status.tooltip}
+                dataTestId={`key-status-${row.original.token_id}`}
+              />
+            </span>
           }
+          subtitle={keySubtitle(row.original, Date.now())}
           onClick={() => onSelectKey(row.original)}
         />
       );

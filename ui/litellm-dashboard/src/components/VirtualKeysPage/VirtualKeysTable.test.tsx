@@ -63,6 +63,7 @@ const mockKey: KeyResponse = {
   token_id: "key-1",
   key_name: "test-key",
   key_alias: "Test Key Alias",
+  key_type: null,
   spend: 5.5,
   max_budget: 100,
   expires: "2999-12-31T23:59:59Z",
@@ -196,7 +197,7 @@ it("should display key information correctly", async () => {
     expect(screen.getByText("Test Key Alias")).toBeInTheDocument();
     expect(screen.getByText("Test Team")).toBeInTheDocument();
     expect(screen.getByText("$5.5000")).toBeInTheDocument();
-    expect(screen.getByText("of $100")).toBeInTheDocument();
+    expect(screen.getByText("/ $100")).toBeInTheDocument();
   });
 });
 
