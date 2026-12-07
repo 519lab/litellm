@@ -1,4 +1,6 @@
-import React, { useState } from "react";
+import React from "react";
+import { chip, CollapsibleSection } from "./GuardrailPrimitives";
+import type { Tone } from "./guardrailEntry";
 
 export type BedrockGuardrailAction = "NONE" | "GUARDRAIL_INTERVENED";
 
@@ -101,56 +103,8 @@ export interface BedrockGuardrailResponse {
 }
 
 /** ====== UI helpers ====== */
-type ChipTone = "green" | "red" | "blue" | "slate" | "amber";
 
-const chip = (text: React.ReactNode, tone: ChipTone = "slate") => {
-  const map: Record<ChipTone, string> = {
-    green: "bg-green-100 text-green-800",
-    red: "bg-red-100 text-red-800",
-    blue: "bg-blue-50 text-blue-700",
-    slate: "bg-slate-100 text-slate-800",
-    amber: "bg-amber-100 text-amber-800",
-  };
-  return <span className={`px-2 py-1 rounded-md text-xs font-medium inline-block ${map[tone]}`}>{text}</span>;
-};
-
-const boolPill = (b?: boolean) => (b ? chip("detected", "red") : chip("not detected", "slate"));
-
-interface SectionProps {
-  title: string;
-  count?: number;
-  defaultOpen?: boolean;
-  right?: React.ReactNode;
-  children?: React.ReactNode;
-}
-
-const Section: React.FC<SectionProps> = ({ title, count, defaultOpen = true, right, children }) => {
-  const [open, setOpen] = useState(defaultOpen);
-  return (
-    <div className="border rounded-lg overflow-hidden">
-      <div
-        className="flex items-center justify-between p-3 bg-gray-50 cursor-pointer hover:bg-gray-100"
-        onClick={() => setOpen((v) => !v)}
-      >
-        <div className="flex items-center">
-          <svg
-            className={`w-5 h-5 mr-2 transition-transform ${open ? "transform rotate-90" : ""}`}
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-          >
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-          </svg>
-          <h5 className="font-medium">
-            {title} {typeof count === "number" && <span className="text-gray-500 font-normal">({count})</span>}
-          </h5>
-        </div>
-        <div>{right}</div>
-      </div>
-      {open && <div className="p-3 border-t bg-white">{children}</div>}
-    </div>
-  );
-};
+const boolPill = (b?: boolean) => (b ? chip("detected", "err") : chip("not detected", "neutral"));
 
 interface KVProps {
   label: string;
@@ -173,19 +127,19 @@ export const BedrockGuardrailDetails: React.FC<{ response: BedrockGuardrailRespo
 
   const outputs: BedrockOutputContent[] = (response.outputs ?? response.output ?? []) as BedrockOutputContent[];
 
-  const actionTone: "green" | "red" = response.action === "GUARDRAIL_INTERVENED" ? "red" : "green";
+  const actionTone: Tone = response.action === "GUARDRAIL_INTERVENED" ? "err" : "ok";
 
   const coverageChips = (
     <div className="flex flex-wrap gap-2">
       {response.guardrailCoverage?.textCharacters &&
         chip(
           `text guarded ${response.guardrailCoverage.textCharacters.guarded ?? 0}/${response.guardrailCoverage.textCharacters.total ?? 0}`,
-          "blue",
+          "info",
         )}
       {response.guardrailCoverage?.images &&
         chip(
           `images guarded ${response.guardrailCoverage.images.guarded ?? 0}/${response.guardrailCoverage.images.total ?? 0}`,
-          "blue",
+          "info",
         )}
     </div>
   );
@@ -194,7 +148,10 @@ export const BedrockGuardrailDetails: React.FC<{ response: BedrockGuardrailRespo
     <div className="flex flex-wrap gap-2">
       {Object.entries(response.usage).map(([k, v]) =>
         typeof v === "number" ? (
-          <span key={k} className="px-2 py-1 bg-slate-100 text-slate-800 rounded-md text-xs font-medium">
+          <span
+            key={k}
+            className="rounded-md border border-border bg-muted px-2 py-1 text-xs font-medium text-muted-foreground"
+          >
             {k}: {v}
           </span>
         ) : null,
@@ -205,7 +162,7 @@ export const BedrockGuardrailDetails: React.FC<{ response: BedrockGuardrailRespo
   return (
     <div className="space-y-3">
       {/* Top summary card */}
-      <div className="border rounded-lg p-4">
+      <div className="border border-border rounded-lg p-4">
         <div className="grid grid-cols-2 gap-4">
           <div className="space-y-2">
             <KV label="Action:">{chip(response.action ?? "N/A", actionTone)}</KV>
@@ -229,7 +186,7 @@ export const BedrockGuardrailDetails: React.FC<{ response: BedrockGuardrailRespo
             <h4 className="font-medium mb-2">Outputs</h4>
             <div className="space-y-2">
               {outputs.map((o, i) => (
-                <div key={i} className="p-3 bg-gray-50 rounded-md">
+                <div key={i} className="p-3 bg-muted/50 rounded-md">
                   <div className="text-sm whitespace-pre-wrap">{o.text ?? <em>(non-text output)</em>}</div>
                 </div>
               ))}
@@ -244,24 +201,24 @@ export const BedrockGuardrailDetails: React.FC<{ response: BedrockGuardrailRespo
           {response.assessments.map((assess, idx) => {
             const policyBadges = (
               <div className="flex flex-wrap gap-1">
-                {assess.wordPolicy && chip("word", "slate")}
-                {assess.contentPolicy && chip("content", "slate")}
-                {assess.topicPolicy && chip("topic", "slate")}
-                {assess.sensitiveInformationPolicy && chip("sensitive-info", "slate")}
-                {assess.contextualGroundingPolicy && chip("contextual-grounding", "slate")}
-                {assess.automatedReasoningPolicy && chip("automated-reasoning", "slate")}
+                {assess.wordPolicy && chip("word", "neutral")}
+                {assess.contentPolicy && chip("content", "neutral")}
+                {assess.topicPolicy && chip("topic", "neutral")}
+                {assess.sensitiveInformationPolicy && chip("sensitive-info", "neutral")}
+                {assess.contextualGroundingPolicy && chip("contextual-grounding", "neutral")}
+                {assess.automatedReasoningPolicy && chip("automated-reasoning", "neutral")}
               </div>
             );
 
             return (
-              <Section
+              <CollapsibleSection
                 key={idx}
                 title={`Assessment #${idx + 1}`}
                 defaultOpen
                 right={
                   <div className="flex items-center gap-3">
                     {assess.invocationMetrics?.guardrailProcessingLatency != null &&
-                      chip(`${assess.invocationMetrics.guardrailProcessingLatency} ms`, "amber")}
+                      chip(`${assess.invocationMetrics.guardrailProcessingLatency} ms`, "warn")}
                     {policyBadges}
                   </div>
                 }
@@ -271,35 +228,35 @@ export const BedrockGuardrailDetails: React.FC<{ response: BedrockGuardrailRespo
                   <div className="mb-3">
                     <h6 className="font-medium mb-2">Word Policy</h6>
                     {(assess.wordPolicy.customWords?.length ?? 0) > 0 && (
-                      <Section title="Custom Words" defaultOpen>
+                      <CollapsibleSection title="Custom Words" defaultOpen>
                         <div className="space-y-2">
                           {assess.wordPolicy.customWords!.map((w, i) => (
-                            <div key={i} className="flex justify-between items-center p-2 bg-gray-50 rounded-sm">
+                            <div key={i} className="flex justify-between items-center p-2 bg-muted/50 rounded-sm">
                               <div className="flex items-center gap-2">
-                                {chip(w.action ?? "N/A", w.detected ? "red" : "slate")}
+                                {chip(w.action ?? "N/A", w.detected ? "err" : "neutral")}
                                 <span className="font-mono text-sm break-all">{w.match}</span>
                               </div>
                               {boolPill(w.detected)}
                             </div>
                           ))}
                         </div>
-                      </Section>
+                      </CollapsibleSection>
                     )}
                     {(assess.wordPolicy.managedWordLists?.length ?? 0) > 0 && (
-                      <Section title="Managed Word Lists" defaultOpen={false}>
+                      <CollapsibleSection title="Managed Word Lists" defaultOpen={false}>
                         <div className="space-y-2">
                           {assess.wordPolicy.managedWordLists!.map((w, i) => (
-                            <div key={i} className="flex justify-between items-center p-2 bg-gray-50 rounded-sm">
+                            <div key={i} className="flex justify-between items-center p-2 bg-muted/50 rounded-sm">
                               <div className="flex items-center gap-2">
-                                {chip(w.action ?? "N/A", w.detected ? "red" : "slate")}
+                                {chip(w.action ?? "N/A", w.detected ? "err" : "neutral")}
                                 <span className="font-mono text-sm break-all">{w.match}</span>
-                                {w.type && chip(w.type, "slate")}
+                                {w.type && chip(w.type, "neutral")}
                               </div>
                               {boolPill(w.detected)}
                             </div>
                           ))}
                         </div>
-                      </Section>
+                      </CollapsibleSection>
                     )}
                   </div>
                 )}
@@ -311,7 +268,7 @@ export const BedrockGuardrailDetails: React.FC<{ response: BedrockGuardrailRespo
                     <div className="overflow-x-auto">
                       <table className="min-w-full text-sm">
                         <thead>
-                          <tr className="text-left text-gray-600">
+                          <tr className="text-left text-muted-foreground">
                             <th className="py-1 pr-4">Type</th>
                             <th className="py-1 pr-4">Action</th>
                             <th className="py-1 pr-4">Detected</th>
@@ -323,7 +280,7 @@ export const BedrockGuardrailDetails: React.FC<{ response: BedrockGuardrailRespo
                           {assess.contentPolicy.filters!.map((f, i) => (
                             <tr key={i} className="border-t">
                               <td className="py-1 pr-4">{f.type ?? "—"}</td>
-                              <td className="py-1 pr-4">{chip(f.action ?? "—", f.detected ? "red" : "slate")}</td>
+                              <td className="py-1 pr-4">{chip(f.action ?? "—", f.detected ? "err" : "neutral")}</td>
                               <td className="py-1 pr-4">{boolPill(f.detected)}</td>
                               <td className="py-1 pr-4">{f.filterStrength ?? "—"}</td>
                               <td className="py-1 pr-4">{f.confidence ?? "—"}</td>
@@ -342,7 +299,7 @@ export const BedrockGuardrailDetails: React.FC<{ response: BedrockGuardrailRespo
                     <div className="overflow-x-auto">
                       <table className="min-w-full text-sm">
                         <thead>
-                          <tr className="text-left text-gray-600">
+                          <tr className="text-left text-muted-foreground">
                             <th className="py-1 pr-4">Type</th>
                             <th className="py-1 pr-4">Action</th>
                             <th className="py-1 pr-4">Detected</th>
@@ -354,7 +311,7 @@ export const BedrockGuardrailDetails: React.FC<{ response: BedrockGuardrailRespo
                           {assess.contextualGroundingPolicy.filters!.map((f, i) => (
                             <tr key={i} className="border-t">
                               <td className="py-1 pr-4">{f.type ?? "—"}</td>
-                              <td className="py-1 pr-4">{chip(f.action ?? "—", f.detected ? "red" : "slate")}</td>
+                              <td className="py-1 pr-4">{chip(f.action ?? "—", f.detected ? "err" : "neutral")}</td>
                               <td className="py-1 pr-4">{boolPill(f.detected)}</td>
                               <td className="py-1 pr-4">{f.score ?? "—"}</td>
                               <td className="py-1 pr-4">{f.threshold ?? "—"}</td>
@@ -371,31 +328,31 @@ export const BedrockGuardrailDetails: React.FC<{ response: BedrockGuardrailRespo
                   <div className="mb-3">
                     <h6 className="font-medium mb-2">Sensitive Information</h6>
                     {(assess.sensitiveInformationPolicy.piiEntities?.length ?? 0) > 0 && (
-                      <Section title="PII Entities" defaultOpen>
+                      <CollapsibleSection title="PII Entities" defaultOpen>
                         <div className="space-y-2">
                           {assess.sensitiveInformationPolicy.piiEntities!.map((p, i) => (
-                            <div key={i} className="flex justify-between items-center p-2 bg-gray-50 rounded-sm">
+                            <div key={i} className="flex justify-between items-center p-2 bg-muted/50 rounded-sm">
                               <div className="flex items-center gap-2">
-                                {chip(p.action ?? "N/A", p.detected ? "red" : "slate")}
-                                {p.type && chip(p.type, "slate")}
+                                {chip(p.action ?? "N/A", p.detected ? "err" : "neutral")}
+                                {p.type && chip(p.type, "neutral")}
                                 <span className="font-mono text-xs break-all">{p.match}</span>
                               </div>
                               {boolPill(p.detected)}
                             </div>
                           ))}
                         </div>
-                      </Section>
+                      </CollapsibleSection>
                     )}
                     {(assess.sensitiveInformationPolicy.regexes?.length ?? 0) > 0 && (
-                      <Section title="Custom Regexes" defaultOpen={false}>
+                      <CollapsibleSection title="Custom Regexes" defaultOpen={false}>
                         <div className="space-y-2">
                           {assess.sensitiveInformationPolicy.regexes!.map((r, i) => (
                             <div
                               key={i}
-                              className="flex flex-col sm:flex-row sm:items-center sm:justify-between p-2 bg-gray-50 rounded-sm gap-1"
+                              className="flex flex-col sm:flex-row sm:items-center sm:justify-between p-2 bg-muted/50 rounded-sm gap-1"
                             >
                               <div className="flex items-center gap-2">
-                                {chip(r.action ?? "N/A", r.detected ? "red" : "slate")}
+                                {chip(r.action ?? "N/A", r.detected ? "err" : "neutral")}
                                 <span className="font-medium">{r.name ?? "regex"}</span>
                                 <span className="font-mono text-xs break-all">{r.regex}</span>
                               </div>
@@ -406,7 +363,7 @@ export const BedrockGuardrailDetails: React.FC<{ response: BedrockGuardrailRespo
                             </div>
                           ))}
                         </div>
-                      </Section>
+                      </CollapsibleSection>
                     )}
                   </div>
                 )}
@@ -417,11 +374,11 @@ export const BedrockGuardrailDetails: React.FC<{ response: BedrockGuardrailRespo
                     <h6 className="font-medium mb-2">Topic Policy</h6>
                     <div className="flex flex-wrap gap-2">
                       {assess.topicPolicy.topics!.map((t, i) => (
-                        <div key={i} className="px-3 py-1.5 bg-gray-50 rounded-md text-xs">
+                        <div key={i} className="px-3 py-1.5 bg-muted/50 rounded-md text-xs">
                           <div className="flex items-center gap-2">
-                            {chip(t.action ?? "N/A", t.detected ? "red" : "slate")}
+                            {chip(t.action ?? "N/A", t.detected ? "err" : "neutral")}
                             <span className="font-medium">{t.name ?? "topic"}</span>
-                            {t.type && chip(t.type, "slate")}
+                            {t.type && chip(t.type, "neutral")}
                             {boolPill(t.detected)}
                           </div>
                         </div>
@@ -432,7 +389,7 @@ export const BedrockGuardrailDetails: React.FC<{ response: BedrockGuardrailRespo
 
                 {/* Invocation metrics */}
                 {assess.invocationMetrics && (
-                  <Section title="Invocation Metrics" defaultOpen={false}>
+                  <CollapsibleSection title="Invocation Metrics" defaultOpen={false}>
                     <div className="grid grid-cols-2 gap-4">
                       <div className="space-y-2">
                         <KV label="Latency (ms)">{assess.invocationMetrics.guardrailProcessingLatency ?? "—"}</KV>
@@ -443,14 +400,14 @@ export const BedrockGuardrailDetails: React.FC<{ response: BedrockGuardrailRespo
                                 `text ${assess.invocationMetrics.guardrailCoverage.textCharacters.guarded ?? 0}/${
                                   assess.invocationMetrics.guardrailCoverage.textCharacters.total ?? 0
                                 }`,
-                                "blue",
+                                "info",
                               )}
                             {assess.invocationMetrics.guardrailCoverage?.images &&
                               chip(
                                 `images ${assess.invocationMetrics.guardrailCoverage.images.guarded ?? 0}/${
                                   assess.invocationMetrics.guardrailCoverage.images.total ?? 0
                                 }`,
-                                "blue",
+                                "info",
                               )}
                           </div>
                         </KV>
@@ -463,7 +420,7 @@ export const BedrockGuardrailDetails: React.FC<{ response: BedrockGuardrailRespo
                                 typeof v === "number" ? (
                                   <span
                                     key={k}
-                                    className="px-2 py-1 bg-slate-100 text-slate-800 rounded-md text-xs font-medium"
+                                    className="rounded-md border border-border bg-muted px-2 py-1 text-xs font-medium text-muted-foreground"
                                   >
                                     {k}: {v}
                                   </span>
@@ -473,31 +430,31 @@ export const BedrockGuardrailDetails: React.FC<{ response: BedrockGuardrailRespo
                         </KV>
                       </div>
                     </div>
-                  </Section>
+                  </CollapsibleSection>
                 )}
 
                 {/* Automated reasoning (fallback render) */}
                 {assess.automatedReasoningPolicy?.findings?.length ? (
-                  <Section title="Automated Reasoning Findings" defaultOpen={false}>
+                  <CollapsibleSection title="Automated Reasoning Findings" defaultOpen={false}>
                     <div className="space-y-2">
                       {assess.automatedReasoningPolicy.findings!.map((f, i) => (
-                        <pre key={i} className="bg-gray-50 rounded-sm p-2 text-xs overflow-x-auto">
+                        <pre key={i} className="bg-muted/50 rounded-sm p-2 text-xs overflow-x-auto">
                           {JSON.stringify(f, null, 2)}
                         </pre>
                       ))}
                     </div>
-                  </Section>
+                  </CollapsibleSection>
                 ) : null}
-              </Section>
+              </CollapsibleSection>
             );
           })}
         </div>
       ) : null}
 
       {/* Raw JSON (for debugging / completeness) */}
-      <Section title="Raw Bedrock Guardrail Response" defaultOpen={false}>
-        <pre className="bg-gray-50 rounded-sm p-3 text-xs overflow-x-auto">{JSON.stringify(response, null, 2)}</pre>
-      </Section>
+      <CollapsibleSection title="Raw Bedrock Guardrail Response" defaultOpen={false}>
+        <pre className="bg-muted/50 rounded-sm p-3 text-xs overflow-x-auto">{JSON.stringify(response, null, 2)}</pre>
+      </CollapsibleSection>
     </div>
   );
 };
