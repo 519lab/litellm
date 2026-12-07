@@ -9,6 +9,8 @@ release a version is based on is the `version` in `pyproject.toml`.
 
 ## [Unreleased]
 
+## [3.1.0] - 2026-12-07
+
 ### Added
 - The Usage page's summary leads with headline figures for the selected range: total requests and error rate, plus total spend and average cost per request when anything was spent. Each has a sparkline of its daily values and a change against the prior period of the same length, the error rate in percentage points and the rest in percent, so a 7 day range is compared with the 7 days before it. The prior period is one extra call to the aggregated daily activity endpoint; when the page has fallen back to paged loading, or the prior period had no requests, it says "no prior data" instead of guessing (#158)
 - Proxy admins and view-only admins see a telemetry rail under the dashboard header with three readouts. Live traffic shows requests per second over the last 60 seconds with a sparkline and the error rate, read from `GET /global/activity/live` every 5 seconds while the tab is visible, along with the reporting delay that endpoint returns; with spend logs disabled it says so instead of showing zero. Spend this month shows the proxy-wide total since the 1st, with a meter against `litellm_settings.max_budget` when one is set. Model health counts healthy, failing and stale models from the stored results behind `GET /health/latest` and names the failing ones; it never runs a live `/health` check, so opening the dashboard costs no provider calls (#153)
