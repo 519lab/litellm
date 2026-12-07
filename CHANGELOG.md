@@ -9,7 +9,11 @@ release a version is based on is the `version` in `pyproject.toml`.
 
 ## [Unreleased]
 
+### Changed
+- The Models + Endpoints page uses the Neural Grid look. Above the All Models table a row of provider chips shows how many deployments each provider has and filters to one, and the table lists each deployment's input and output price per million tokens, context window and rate limits in a monospaced face. Proxy admins and view-only admins see a status light per deployment from the stored health checks, with when it was last checked, and proxy admins get a Test button that runs a health check on that one deployment and shows the result in the row. Provider, access group, public model name, team and the "Current team models" view are now applied by the server, so filters cover every deployment rather than the 50 on screen and the count matches what is listed. The view now defaults to All available models; Current team models with Personal selected lists only the models a key without a team can use, which it stopped doing when team filtering moved to the server. The "Wildcard Models (*)" option is gone; typing `*` in the search does the same on the server. The page's tabs keep their place when an admin-only tab is hidden (#171)
+
 ### Fixed
+- Model prices on the Models page are no longer rounded to two decimals, which showed a $0.075 per million price as $0.07 and smaller ones as $0.00, and a deployment whose model name has no provider prefix is labelled with the provider the proxy routes it to instead of openai (#171)
 - A key's or team's allowed model pattern now treats everything except `*` literally. The pattern was turned into a regular expression with only `*` translated, so other regex syntax stayed live: `claude-(haiku|x)*` granted `claude-haiku`, a `.` matched any character, and a crafted pattern could backtrack catastrophically on every request that checked it (CodeQL alert 572, #173)
 - No UI password is stored as unsalted SHA256 any more. Passwords set before scrypt was introduced kept their SHA256 hash until the user logged in again; the proxy now wraps every such hash in scrypt at startup, those users still log in with their existing password, and their next login moves them to a plain scrypt hash. A bare SHA256 hash is no longer accepted at login (CodeQL alert 551, #173)
 

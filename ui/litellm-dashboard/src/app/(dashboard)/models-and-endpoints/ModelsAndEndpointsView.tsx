@@ -2,24 +2,24 @@ import { useCredentials } from "@/app/(dashboard)/hooks/credentials/useCredentia
 import { useModelCostMap } from "@/app/(dashboard)/hooks/models/useModelCostMap";
 import { useModelsInfo } from "@/app/(dashboard)/hooks/models/useModels";
 import { useUISettings } from "@/app/(dashboard)/hooks/uiSettings/useUISettings";
-import { useUpdateRetryPolicy } from "@/app/(dashboard)/hooks/routerSettings/useUpdateRetryPolicy";
 import AllModelsTab from "@/app/(dashboard)/models-and-endpoints/components/AllModelsTab";
 import ModelRetrySettingsTab from "@/app/(dashboard)/models-and-endpoints/components/ModelRetrySettingsTab";
 import PriceDataManagementTab from "@/app/(dashboard)/models-and-endpoints/components/PriceDataManagementTab";
 import { handleAddModelSubmit } from "@/components/add_model/handle_add_model_submit";
 import { Team } from "@/components/key_team_helpers/key_list";
 import CredentialsPanel from "@/components/model_add/credentials";
-import { getCallbacksCall } from "@/components/networking";
 import { Providers, getPlaceholder, getProviderModels } from "@/components/provider_info_helpers";
 import { getDisplayModelName } from "@/components/view_model/model_name_display";
 import { transformModelData } from "./utils/modelDataTransformer";
 import { all_admin_roles, internalUserRoles, isProxyAdminRole, isUserTeamAdminForAnyTeam } from "@/utils/roles";
-import { RefreshIcon } from "@heroicons/react/outline";
+import { Button } from "@/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { cn } from "@/lib/cva.config";
 import { useQueryClient } from "@tanstack/react-query";
-import { Col, Grid, Icon, Tab, TabGroup, TabList, TabPanel, TabPanels } from "@tremor/react";
+import { RefreshCw } from "lucide-react";
 import type { UploadProps } from "antd";
 import { Form } from "antd";
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import AddModelTab from "../../../components/add_model/add_model_tab";
 import HealthCheckComponent from "../../../components/model_dashboard/HealthCheckComponent";
 import ModelGroupAliasSettings from "../../../components/model_group_alias_settings";
@@ -28,25 +28,12 @@ import NotificationsManager from "../../../components/molecules/notifications_ma
 import PassThroughSettings from "../../../components/PassThroughSettings/PassThroughSettings";
 import TeamInfoView from "../../../components/team/TeamInfo";
 import useAuthorized from "../hooks/useAuthorized";
+import { useRouterSettingsState } from "./useRouterSettingsState";
+import { DEFAULT_TAB, type EndpointTabValue, type TabAccess, getVisibleTabs, resolveActiveTab } from "./tabVisibility";
 
 interface ModelDashboardProps {
   premiumUser: boolean;
   teams: Team[] | null;
-}
-
-interface RetryPolicyObject {
-  [key: string]: { [retryPolicyKey: string]: number } | undefined;
-}
-
-interface GlobalRetryPolicyObject {
-  [retryPolicyKey: string]: number;
-}
-
-interface RouterSettings {
-  model_group_retry_policy?: RetryPolicyObject | null;
-  retry_policy?: GlobalRetryPolicyObject | null;
-  num_retries?: number | null;
-  model_group_alias?: { [key: string]: string } | null;
 }
 
 const HEALTH_PAGE_SIZE = 50;
@@ -57,17 +44,11 @@ const ModelsAndEndpointsView: React.FC<ModelDashboardProps> = ({ premiumUser, te
   const [lastRefreshed, setLastRefreshed] = useState("");
   const [providerModels, setProviderModels] = useState<Array<string>>([]);
   const [selectedProvider, setSelectedProvider] = useState<Providers>(Providers.Anthropic);
-  const [selectedModelGroup, setSelectedModelGroup] = useState<string | null>(null);
 
-  const [retryScope, setRetryScope] = useState<string | null>("global");
-  const [modelGroupRetryPolicy, setModelGroupRetryPolicy] = useState<RetryPolicyObject | null>(null);
-  const [globalRetryPolicy, setGlobalRetryPolicy] = useState<GlobalRetryPolicyObject | null>(null);
-  const [defaultRetry, setDefaultRetry] = useState<number>(0);
-  const [modelGroupAlias, setModelGroupAlias] = useState<{ [key: string]: string }>({});
   const [showAdvancedSettings, setShowAdvancedSettings] = useState<boolean>(false);
   const [selectedModelId, setSelectedModelId] = useState<string | null>(null);
   const [selectedTeamId, setSelectedTeamId] = useState<string | null>(null);
-  const [selectedTabIndex, setSelectedTabIndex] = useState(0);
+  const [selectedTab, setSelectedTab] = useState<EndpointTabValue>(DEFAULT_TAB);
   const [healthCurrentPage, setHealthCurrentPage] = useState(1);
 
   const queryClient = useQueryClient();
@@ -80,7 +61,8 @@ const ModelsAndEndpointsView: React.FC<ModelDashboardProps> = ({ premiumUser, te
   const { data: credentialsResponse, isLoading: isLoadingCredentials } = useCredentials();
   const credentialsList = credentialsResponse?.credentials || [];
   const { data: uiSettings, isLoading: isLoadingUISettings } = useUISettings();
-  const updateRetryPolicy = useUpdateRetryPolicy(accessToken);
+  const routerSettingsAuth = { accessToken, token, userRole, userID };
+  const routerSettings = useRouterSettingsState(routerSettingsAuth, modelDataResponse);
 
   const availableModelGroups = useMemo(() => {
     if (!modelDataResponse?.data) return [];
@@ -145,13 +127,15 @@ const ModelsAndEndpointsView: React.FC<ModelDashboardProps> = ({ premiumUser, te
     };
   }, [healthModelDataResponse, healthCurrentPage]);
 
-  const isProxyAdmin = userRole && isProxyAdminRole(userRole);
-  const isInternalUser = userRole && internalUserRoles.includes(userRole);
-  const isUserTeamAdmin = userID && isUserTeamAdminForAnyTeam(teams, userID);
-  const addModelDisabledForInternalUsers =
-    isInternalUser && uiSettings?.values?.disable_model_add_for_internal_users === true;
-  // Hide tab if user is NOT a proxy admin AND (internal user with setting enabled OR not a team admin)
-  const shouldHideAddModelTab = !isProxyAdmin && (addModelDisabledForInternalUsers || !isUserTeamAdmin);
+  const isAdmin = all_admin_roles.includes(userRole);
+  const tabAccess: TabAccess = {
+    isAdmin,
+    isProxyAdmin: Boolean(userRole) && isProxyAdminRole(userRole),
+    isInternalUser: Boolean(userRole) && internalUserRoles.includes(userRole),
+    isTeamAdmin: userID ? isUserTeamAdminForAnyTeam(teams, userID) : false,
+    disableModelAddForInternalUsers: uiSettings?.values?.disable_model_add_for_internal_users === true,
+  };
+  const visibleTabs = getVisibleTabs(tabAccess);
 
   const setProviderModelsFn = (provider: Providers) => {
     const _providerModels = getProviderModels(provider, modelCostMapData);
@@ -192,72 +176,7 @@ const ModelsAndEndpointsView: React.FC<ModelDashboardProps> = ({ premiumUser, te
     refetchModels();
   };
 
-  const fetchRouterSettings = useCallback(async (): Promise<RouterSettings | null> => {
-    if (!accessToken || !userID || !userRole) {
-      return null;
-    }
-    try {
-      const routerSettingsInfo = await getCallbacksCall(accessToken, userID, userRole);
-      return routerSettingsInfo.router_settings;
-    } catch (error) {
-      console.error("Error fetching model data:", error);
-      return null;
-    }
-  }, [accessToken, userID, userRole]);
-
-  const applyRouterSettings = useCallback((routerSettings: RouterSettings) => {
-    setModelGroupRetryPolicy(routerSettings.model_group_retry_policy ?? null);
-    setGlobalRetryPolicy(routerSettings.retry_policy ?? null);
-    setDefaultRetry(routerSettings.num_retries ?? 2);
-    setModelGroupAlias(routerSettings.model_group_alias || {});
-  }, []);
-
-  const loadRetrySettings = useCallback(async () => {
-    const routerSettings = await fetchRouterSettings();
-    if (routerSettings) {
-      applyRouterSettings(routerSettings);
-    }
-  }, [fetchRouterSettings, applyRouterSettings]);
-
-  const handleSaveRetrySettings = () => {
-    updateRetryPolicy.mutate(
-      {
-        retry_policy: globalRetryPolicy,
-        model_group_retry_policy: modelGroupRetryPolicy,
-      },
-      {
-        onSuccess: () => {
-          NotificationsManager.success("Retry settings saved successfully");
-          loadRetrySettings();
-        },
-        onError: () => {
-          NotificationsManager.fromBackend("Failed to save retry settings");
-        },
-      },
-    );
-  };
-
-  useEffect(() => {
-    if (!accessToken || !token || !userRole || !userID || !modelDataResponse) {
-      return;
-    }
-    let active = true;
-    void (async () => {
-      const routerSettings = await fetchRouterSettings();
-      if (active && routerSettings) {
-        applyRouterSettings(routerSettings);
-      }
-    })();
-    return () => {
-      active = false;
-    };
-  }, [accessToken, token, userRole, userID, modelDataResponse, fetchRouterSettings, applyRouterSettings]);
-
   const isLoading = isLoadingModels || isLoadingModelCostMap || isLoadingCredentials || isLoadingUISettings;
-
-  // Admin Viewer can view all models read-only — page render proceeds; the
-  // individual write-action tabs (Add Model, LLM Credentials, etc.) are
-  // gated separately below.
 
   const handleOk = async () => {
     try {
@@ -274,8 +193,6 @@ const ModelsAndEndpointsView: React.FC<ModelDashboardProps> = ({ premiumUser, te
     }
   };
 
-  Object.keys(Providers).find((key) => (Providers as { [index: string]: any })[key] === selectedProvider);
-  // If a team is selected, render TeamInfoView in full page layout
   if (selectedTeamId) {
     return (
       <div className="w-full h-full">
@@ -294,193 +211,146 @@ const ModelsAndEndpointsView: React.FC<ModelDashboardProps> = ({ premiumUser, te
     );
   }
 
+  const tabPanels: Record<EndpointTabValue, React.ReactNode> = {
+    "all-models": (
+      <AllModelsTab
+        availableModelGroups={availableModelGroups}
+        availableModelAccessGroups={availableModelAccessGroups}
+        setSelectedModelId={setSelectedModelId}
+        setSelectedTeamId={setSelectedTeamId}
+      />
+    ),
+    "add-model": (
+      <AddModelTab
+        form={addModelForm}
+        handleOk={handleOk}
+        selectedProvider={selectedProvider}
+        setSelectedProvider={setSelectedProvider}
+        providerModels={providerModels}
+        setProviderModelsFn={setProviderModelsFn}
+        getPlaceholder={getPlaceholder}
+        uploadProps={uploadProps}
+        showAdvancedSettings={showAdvancedSettings}
+        setShowAdvancedSettings={setShowAdvancedSettings}
+        teams={teams}
+        credentials={credentialsList}
+        accessToken={accessToken}
+        userRole={userRole}
+      />
+    ),
+    "llm-credentials": <CredentialsPanel uploadProps={uploadProps} />,
+    "pass-through": (
+      <PassThroughSettings accessToken={accessToken} userRole={userRole} userID={userID} premiumUser={premiumUser} />
+    ),
+    "health-status": (
+      <HealthCheckComponent
+        accessToken={accessToken}
+        modelData={processedHealthModelData}
+        all_models_on_proxy={healthModelIdsOnProxy}
+        getDisplayModelName={getDisplayModelName}
+        setSelectedModelId={setSelectedModelId}
+        teams={teams}
+        isLoading={isLoadingHealthModels}
+        paginationMeta={healthPaginationMeta}
+        currentPage={healthCurrentPage}
+        pageSize={HEALTH_PAGE_SIZE}
+        onPageChange={setHealthCurrentPage}
+      />
+    ),
+    "model-retry-settings": (
+      <ModelRetrySettingsTab
+        selectedModelGroup={routerSettings.retryScope}
+        setSelectedModelGroup={routerSettings.setRetryScope}
+        availableModelGroups={availableModelGroups}
+        globalRetryPolicy={routerSettings.globalRetryPolicy}
+        setGlobalRetryPolicy={routerSettings.setGlobalRetryPolicy}
+        defaultRetry={routerSettings.defaultRetry}
+        modelGroupRetryPolicy={routerSettings.modelGroupRetryPolicy}
+        setModelGroupRetryPolicy={routerSettings.setModelGroupRetryPolicy}
+        handleSaveRetrySettings={routerSettings.handleSaveRetrySettings}
+        isSaving={routerSettings.isSaving}
+      />
+    ),
+    "model-group-alias": (
+      <ModelGroupAliasSettings
+        accessToken={accessToken}
+        initialModelGroupAlias={routerSettings.modelGroupAlias}
+        onAliasUpdate={routerSettings.setModelGroupAlias}
+      />
+    ),
+    "price-data-reload": <PriceDataManagementTab />,
+  };
+
+  const handleTabChange = (value: unknown) => {
+    const next = visibleTabs.find((tab) => tab.value === value);
+    if (next) {
+      setSelectedTab(next.value);
+    }
+  };
+
   return (
     <div className="mx-4 h-[75vh]">
-      <Grid numItems={1} className="gap-2 p-8 w-full mt-2">
-        <Col numColSpan={1} className="flex flex-col gap-2">
-          {/* Model Management Header */}
-          <div className="flex justify-between items-center mb-4">
-            <div>
-              <h2 className="text-lg font-semibold">Model Management</h2>
-              {!all_admin_roles.includes(userRole) ? (
-                <p className="text-sm text-gray-600">Add models for teams you are an admin for.</p>
-              ) : (
-                <p className="text-sm text-gray-600">Add and manage models for the proxy</p>
-              )}
-            </div>
+      <div className="mt-2 flex w-full flex-col gap-2 p-8">
+        <div className="mb-4 flex items-center justify-between">
+          <div>
+            <h2 className="font-display text-lg font-semibold">Model Management</h2>
+            <p className="text-sm text-muted-foreground">
+              {isAdmin ? "Add and manage models for the proxy" : "Add models for teams you are an admin for."}
+            </p>
           </div>
+        </div>
 
-          {selectedModelId && !isLoading ? (
-            <ModelInfoView
-              modelId={selectedModelId}
-              onClose={() => {
-                setSelectedModelId(null);
-              }}
-              accessToken={accessToken}
-              userID={userID}
-              userRole={userRole}
-              onModelUpdate={(updatedModel) => {
-                queryClient.invalidateQueries({ queryKey: ["models", "list"] });
-                handleRefreshClick();
-              }}
-              modelAccessGroups={availableModelAccessGroups}
-            />
-          ) : (
-            (() => {
-              // Build a single source-of-truth list of {tab, panel} pairs.
-              // Conditionally-hidden tabs (e.g. "Add Model" for non-admin) get
-              // filtered out as a unit so tab indices and panel indices can
-              // never drift apart — Tremor's TabList and TabPanels filter
-              // falsy children inconsistently, which previously caused
-              // "click LLM Credentials, see nothing" for Admin Viewer.
-              const isAdmin = all_admin_roles.includes(userRole);
-              const visibleTabs: Array<{ tab: React.ReactElement; panel: React.ReactElement }> = [
-                {
-                  tab: <Tab key="all-models">{isAdmin ? "All Models" : "Your Models"}</Tab>,
-                  panel: (
-                    <AllModelsTab
-                      key="all-models"
-                      selectedModelGroup={selectedModelGroup}
-                      setSelectedModelGroup={setSelectedModelGroup}
-                      availableModelGroups={availableModelGroups}
-                      availableModelAccessGroups={availableModelAccessGroups}
-                      setSelectedModelId={setSelectedModelId}
-                      setSelectedTeamId={setSelectedTeamId}
-                    />
-                  ),
-                },
-              ];
-              if (!shouldHideAddModelTab) {
-                visibleTabs.push({
-                  tab: <Tab key="add-model">Add Model</Tab>,
-                  panel: (
-                    <TabPanel key="add-model" className="h-full">
-                      <AddModelTab
-                        form={addModelForm}
-                        handleOk={handleOk}
-                        selectedProvider={selectedProvider}
-                        setSelectedProvider={setSelectedProvider}
-                        providerModels={providerModels}
-                        setProviderModelsFn={setProviderModelsFn}
-                        getPlaceholder={getPlaceholder}
-                        uploadProps={uploadProps}
-                        showAdvancedSettings={showAdvancedSettings}
-                        setShowAdvancedSettings={setShowAdvancedSettings}
-                        teams={teams}
-                        credentials={credentialsList}
-                        accessToken={accessToken}
-                        userRole={userRole}
-                      />
-                    </TabPanel>
-                  ),
-                });
-              }
-              if (isAdmin) {
-                visibleTabs.push(
-                  {
-                    tab: <Tab key="llm-credentials">LLM Credentials</Tab>,
-                    panel: (
-                      <TabPanel key="llm-credentials">
-                        <CredentialsPanel uploadProps={uploadProps} />
-                      </TabPanel>
-                    ),
-                  },
-                  {
-                    tab: <Tab key="pass-through">Pass-Through Endpoints</Tab>,
-                    panel: (
-                      <TabPanel key="pass-through">
-                        <PassThroughSettings
-                          accessToken={accessToken}
-                          userRole={userRole}
-                          userID={userID}
-                          premiumUser={premiumUser}
-                        />
-                      </TabPanel>
-                    ),
-                  },
-                  {
-                    tab: <Tab key="health-status">Health Status</Tab>,
-                    panel: (
-                      <TabPanel key="health-status">
-                        <HealthCheckComponent
-                          accessToken={accessToken}
-                          modelData={processedHealthModelData}
-                          all_models_on_proxy={healthModelIdsOnProxy}
-                          getDisplayModelName={getDisplayModelName}
-                          setSelectedModelId={setSelectedModelId}
-                          teams={teams}
-                          isLoading={isLoadingHealthModels}
-                          paginationMeta={healthPaginationMeta}
-                          currentPage={healthCurrentPage}
-                          pageSize={HEALTH_PAGE_SIZE}
-                          onPageChange={setHealthCurrentPage}
-                        />
-                      </TabPanel>
-                    ),
-                  },
-                  {
-                    tab: <Tab key="model-retry-settings">Model Retry Settings</Tab>,
-                    panel: (
-                      <ModelRetrySettingsTab
-                        key="model-retry-settings"
-                        selectedModelGroup={retryScope}
-                        setSelectedModelGroup={setRetryScope}
-                        availableModelGroups={availableModelGroups}
-                        globalRetryPolicy={globalRetryPolicy}
-                        setGlobalRetryPolicy={setGlobalRetryPolicy}
-                        defaultRetry={defaultRetry}
-                        modelGroupRetryPolicy={modelGroupRetryPolicy}
-                        setModelGroupRetryPolicy={setModelGroupRetryPolicy}
-                        handleSaveRetrySettings={handleSaveRetrySettings}
-                        isSaving={updateRetryPolicy.isPending}
-                      />
-                    ),
-                  },
-                  {
-                    tab: <Tab key="model-group-alias">Model Group Alias</Tab>,
-                    panel: (
-                      <TabPanel key="model-group-alias">
-                        <ModelGroupAliasSettings
-                          accessToken={accessToken}
-                          initialModelGroupAlias={modelGroupAlias}
-                          onAliasUpdate={setModelGroupAlias}
-                        />
-                      </TabPanel>
-                    ),
-                  },
-                  {
-                    tab: <Tab key="price-data-reload">Price Data Reload</Tab>,
-                    panel: <PriceDataManagementTab key="price-data-reload" />,
-                  },
-                );
-              }
-              return (
-                <TabGroup
-                  index={selectedTabIndex}
-                  onIndexChange={setSelectedTabIndex}
-                  className="gap-2 h-[75vh] w-full "
-                >
-                  <TabList className="flex justify-between mt-2 w-full items-center">
-                    <div className="flex">{visibleTabs.map((t) => t.tab)}</div>
-
-                    <div className="flex items-center space-x-2 self-center">
-                      {lastRefreshed && <span className="text-xs text-gray-500">Last Refreshed: {lastRefreshed}</span>}
-                      <Icon
-                        icon={RefreshIcon}
-                        variant="shadow"
-                        size="xs"
-                        className="cursor-pointer"
-                        onClick={handleRefreshClick}
-                      />
-                    </div>
-                  </TabList>
-                  <TabPanels>{visibleTabs.map((t) => t.panel)}</TabPanels>
-                </TabGroup>
-              );
-            })()
-          )}
-        </Col>
-      </Grid>
+        {selectedModelId && !isLoading ? (
+          <ModelInfoView
+            modelId={selectedModelId}
+            onClose={() => {
+              setSelectedModelId(null);
+            }}
+            accessToken={accessToken}
+            userID={userID}
+            userRole={userRole}
+            onModelUpdate={() => {
+              queryClient.invalidateQueries({ queryKey: ["models", "list"] });
+              handleRefreshClick();
+            }}
+            modelAccessGroups={availableModelAccessGroups}
+          />
+        ) : (
+          <Tabs
+            value={resolveActiveTab(selectedTab, visibleTabs)}
+            onValueChange={handleTabChange}
+            className="h-[75vh] w-full gap-2"
+          >
+            <div className="mt-2 flex w-full items-center justify-between">
+              <TabsList variant="line">
+                {visibleTabs.map((tab) => (
+                  <TabsTrigger key={tab.value} value={tab.value}>
+                    {tab.label}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+              <div className="flex items-center gap-2 self-center">
+                {lastRefreshed && (
+                  <span className="text-xs text-muted-foreground">Last Refreshed: {lastRefreshed}</span>
+                )}
+                <Button variant="ghost" size="icon-xs" aria-label="Refresh models" onClick={handleRefreshClick}>
+                  <RefreshCw />
+                </Button>
+              </div>
+            </div>
+            {visibleTabs.map((tab) => (
+              <TabsContent
+                key={tab.value}
+                value={tab.value}
+                keepMounted
+                className={cn("mt-2 w-full", tab.value === "add-model" && "h-full")}
+              >
+                {tabPanels[tab.value]}
+              </TabsContent>
+            ))}
+          </Tabs>
+        )}
+      </div>
     </div>
   );
 };

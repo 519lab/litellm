@@ -152,9 +152,40 @@ describe("ModelsAndEndpointsView", () => {
       healthStatusTab.click();
     });
 
+    expect(healthStatusTab).toHaveAttribute("aria-selected", "true");
+    expect(getByRole("tab", { name: "All Models" })).toHaveAttribute("aria-selected", "false");
     expect(mockHealthCheckComponent).toHaveBeenCalled();
     const healthCheckProps = mockHealthCheckComponent.mock.calls[0][0];
     expect(healthCheckProps.all_models_on_proxy).toEqual(["deployment-id-1", "deployment-id-2"]);
     expect(healthCheckProps.all_models_on_proxy).not.toContain("gpt-4");
+  });
+
+  it("shows every management tab to a proxy admin", () => {
+    const { getAllByRole } = render(
+      <QueryClientProvider client={createQueryClient()}>
+        <ModelsAndEndpointsView premiumUser={false} teams={[]} />
+      </QueryClientProvider>,
+    );
+    expect(getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
+      "All Models",
+      "Add Model",
+      "LLM Credentials",
+      "Pass-Through Endpoints",
+      "Health Status",
+      "Model Retry Settings",
+      "Model Group Alias",
+      "Price Data Reload",
+    ]);
+  });
+
+  it("shows only Your Models to an internal user who is not a team admin", () => {
+    const internalUser = { accessToken: "123", token: "123", userRole: "Internal User", userId: "123" };
+    mockUseAuthorized.mockReturnValue(internalUser);
+    const { getAllByRole } = render(
+      <QueryClientProvider client={createQueryClient()}>
+        <ModelsAndEndpointsView premiumUser={false} teams={[]} />
+      </QueryClientProvider>,
+    );
+    expect(getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Your Models"]);
   });
 });
