@@ -1153,11 +1153,6 @@
       "count": 1
     }
   },
-  "src/app/(dashboard)/usage/_components/components/EntityUsage/EntityUsage.tsx": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
   "src/app/(dashboard)/usage/_components/components/EntityUsage/SpendByProvider.tsx": {
     "no-restricted-imports": {
       "count": 1
@@ -1169,20 +1164,6 @@
     },
     "react-hooks/immutability": {
       "count": 1
-    }
-  },
-  "src/app/(dashboard)/usage/_components/components/UsagePageView.tsx": {
-    "no-nested-ternary": {
-      "count": 1
-    },
-    "no-restricted-imports": {
-      "count": 1
-    },
-    "react-hooks/purity": {
-      "count": 1
-    },
-    "react-hooks/set-state-in-effect": {
-      "count": 3
     }
   },
   "src/app/(dashboard)/usage/_components/hooks/usePaginatedDailyActivity.ts": {
@@ -1685,17 +1666,6 @@
       "count": 1
     },
     "react-hooks/set-state-in-effect": {
-      "count": 1
-    }
-  },
-  "src/components/cloudzero_export_modal.tsx": {
-    "no-restricted-imports": {
-      "count": 1
-    },
-    "no-restricted-syntax": {
-      "count": 3
-    },
-    "react-hooks/immutability": {
       "count": 1
     }
   },

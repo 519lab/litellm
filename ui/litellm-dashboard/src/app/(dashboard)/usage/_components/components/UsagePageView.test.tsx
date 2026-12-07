@@ -9,6 +9,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "@/../tests/test-utils";
 import type { Organization } from "@/components/networking";
 import * as networking from "@/components/networking";
+import { isoDay } from "../usageAggregates";
 import UsagePage from "./UsagePageView";
 
 // Polyfill ResizeObserver for test environment
@@ -88,10 +89,6 @@ vi.mock("@/components/shared/advanced_date_picker", async () => {
 
 vi.mock("@/components/user_agent_activity", () => ({
   default: () => <div>User Agent Activity</div>,
-}));
-
-vi.mock("@/components/cloudzero_export_modal", () => ({
-  default: () => <div>CloudZero Export Modal</div>,
 }));
 
 vi.mock("@/components/EntityUsageExport", () => ({
@@ -639,24 +636,29 @@ describe("UsagePage", () => {
     expect(screen.getByText("Top Virtual Keys")).toBeInTheDocument();
   });
 
-  it("should render the daily spend and top models charts with cyan bars", async () => {
+  it("draws daily spend in the chart token over the gap-filled range and lists top models in a table", async () => {
+    const today = isoDay(new Date());
+    mockUserDailyActivityAggregatedCall.mockResolvedValue({
+      ...mockSpendData,
+      results: mockSpendData.results.map((day) => ({ ...day, date: today })),
+    });
     const { container } = renderWithProviders(<UsagePage {...defaultProps} />);
 
     await waitFor(() => {
-      expect(mockUserDailyActivityAggregatedCall).toHaveBeenCalled();
+      expect(container.querySelectorAll("path.recharts-rectangle")).toHaveLength(1);
     });
-
-    await waitFor(() => {
-      expect(container.querySelectorAll("path.recharts-rectangle")).toHaveLength(2);
-    });
-
-    const fills = new Set(
-      Array.from(container.querySelectorAll("path.recharts-rectangle")).map((rect) => rect.getAttribute("fill")),
+    const fills = Array.from(container.querySelectorAll("path.recharts-rectangle")).map((rect) =>
+      rect.getAttribute("fill"),
     );
-    expect(fills).toEqual(new Set(["var(--color-cyan-500, #06b6d4)"]));
+    expect(fills).toEqual(["var(--chart-1)"]);
 
-    expect(screen.getAllByText("2025-01-01").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("gpt-4").length).toBeGreaterThan(0);
+    const dailySpend = screen.getByText("Daily Spend").closest("[data-slot='card']");
+    expect(dailySpend).toHaveTextContent("Period total$125.75");
+    expect(dailySpend).toHaveTextContent("Daily average$15.72");
+
+    const models = screen.getByRole("table");
+    expect(within(models).getByText("gpt-4")).toBeInTheDocument();
+    expect(within(models).getByText("$75.50")).toBeInTheDocument();
   });
 
   it("should switch between usage views correctly", async () => {
@@ -954,6 +956,20 @@ describe("UsagePage", () => {
 
       // Should still render the data from the paginated fallback
       expect(screen.getByText("1,500")).toBeInTheDocument();
+      expect(mockUserDailyActivityAggregatedCall).toHaveBeenCalledTimes(1);
+      expect(screen.getAllByText("no prior data").length).toBeGreaterThan(0);
+    });
+
+    it("compares against the prior period of the same length when the aggregated endpoint answers", async () => {
+      renderWithProviders(<UsagePage {...defaultProps} />);
+
+      await waitFor(() => expect(mockUserDailyActivityAggregatedCall).toHaveBeenCalledTimes(2));
+      const [current, prior] = mockUserDailyActivityAggregatedCall.mock.calls;
+      const dayMs = 24 * 60 * 60 * 1000;
+      const priorEnd = new Date(prior[2]);
+      const currentStart = new Date(current[1]);
+      expect(isoDay(new Date(priorEnd.getTime() + dayMs))).toBe(isoDay(currentStart));
+      expect(await screen.findAllByText("vs prior 8 days")).not.toHaveLength(0);
     });
 
     it("should aggregate multiple pages when paginated endpoint has more than 1 page", async () => {
