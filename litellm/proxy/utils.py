@@ -5135,62 +5135,92 @@ def hash_token(token: str):
     return hashed_token
 
 
-def hash_password(password: str) -> str:
-    """Hash a password using scrypt with a random salt."""
-    import base64
+_SCRYPT_PREFIX = "scrypt:"
+_WRAPPED_SHA256_PREFIX = "scrypt-sha256:"
+_SCRYPT_SALT_BYTES = 16
+
+
+def _scrypt(secret: bytes, salt: bytes) -> bytes:
     import hashlib
+
+    return hashlib.scrypt(secret, salt=salt, n=16384, r=8, p=1, dklen=32)
+
+
+def _encode_scrypt(prefix: str, secret: bytes) -> str:
+    import base64
     import os
 
-    salt = os.urandom(16)
-    dk = hashlib.scrypt(password.encode(), salt=salt, n=16384, r=8, p=1, dklen=32)
-    return "scrypt:" + base64.b64encode(salt + dk).decode()
+    salt = os.urandom(_SCRYPT_SALT_BYTES)
+    return prefix + base64.b64encode(salt + _scrypt(secret, salt)).decode()
+
+
+def _scrypt_matches(secret: bytes, encoded: str) -> bool:
+    import base64
+    import binascii
+    import secrets
+
+    try:
+        raw = base64.b64decode(encoded, validate=True)
+    except (binascii.Error, ValueError):
+        return False
+    salt, expected = raw[:_SCRYPT_SALT_BYTES], raw[_SCRYPT_SALT_BYTES:]
+    return secrets.compare_digest(expected, _scrypt(secret, salt))
+
+
+def _is_legacy_sha256_hash(stored: str) -> bool:
+    return len(stored) == 64 and all(c in "0123456789abcdef" for c in stored)
+
+
+def hash_password(password: str) -> str:
+    """Hash a password using scrypt with a random salt."""
+    return _encode_scrypt(_SCRYPT_PREFIX, password.encode())
+
+
+def wrap_legacy_sha256_hash(sha256_hex: str) -> str:
+    """Re-hash a stored pre-scrypt SHA256 password hash with scrypt so no unsalted hash stays at rest."""
+    return _encode_scrypt(_WRAPPED_SHA256_PREFIX, sha256_hex.encode())
 
 
 def verify_password(password: str, stored: str) -> bool:
-    """Verify a password against a stored hash. Supports scrypt and SHA256."""
-    import base64
-    import hashlib
-    import secrets
-
-    if stored.startswith("scrypt:"):
-        try:
-            raw = base64.b64decode(stored[7:])
-            salt, dk = raw[:16], raw[16:]
-            dk2 = hashlib.scrypt(password.encode(), salt=salt, n=16384, r=8, p=1, dklen=32)
-            return secrets.compare_digest(dk, dk2)
-        except Exception:
-            return False
-    # SHA256 fallback (not vulnerable to pass-the-hash: checks sha256(input) == stored)
-    if len(stored) == 64 and all(c in "0123456789abcdef" for c in stored):
-        return secrets.compare_digest(hashlib.sha256(password.encode()).hexdigest().encode(), stored.encode())
+    """Verify a password against a scrypt hash or a scrypt-wrapped legacy SHA256 hash."""
+    if stored.startswith(_SCRYPT_PREFIX):
+        return _scrypt_matches(password.encode(), stored[len(_SCRYPT_PREFIX) :])
+    if stored.startswith(_WRAPPED_SHA256_PREFIX):
+        return _scrypt_matches(hash_token(password).encode(), stored[len(_WRAPPED_SHA256_PREFIX) :])
     return False
+
+
+def _migrated_password(stored: str) -> str | None:
+    if stored.startswith((_SCRYPT_PREFIX, _WRAPPED_SHA256_PREFIX)):
+        return None
+    if _is_legacy_sha256_hash(stored):
+        return wrap_legacy_sha256_hash(stored)
+    return hash_password(stored)
 
 
 async def migrate_passwords_to_scrypt_async(prisma_client) -> str:
     """
-    Migrate plaintext passwords in the DB to scrypt. SHA256 passwords
-    are left alone (they migrate on next login via the SHA256 fallback).
-    Skips quickly if no plaintext passwords exist.
+    Bring every stored password to scrypt: plaintext passwords are hashed and
+    legacy SHA256 hashes are wrapped in scrypt. Users with a wrapped hash move
+    to a plain scrypt hash on their next login.
     """
     all_with_pw = await UserRepository(prisma_client).table.find_many(
         where={"password": {"not": None}},
     )
+    updates = tuple(
+        (user.user_id, migrated)
+        for user in all_with_pw
+        if user.password and (migrated := _migrated_password(user.password)) is not None
+    )
+    if not updates:
+        return "No passwords to migrate"
 
-    def _is_sha256_hex(s: str) -> bool:
-        return len(s) == 64 and all(c in "0123456789abcdef" for c in s)
-
-    plaintext_users = [
-        u for u in all_with_pw if u.password and not u.password.startswith("scrypt:") and not _is_sha256_hex(u.password)
-    ]
-    if not plaintext_users:
-        return "No plaintext passwords found"
-
-    for user in plaintext_users:
+    for user_id, migrated in updates:
         await UserRepository(prisma_client).table.update(
-            where={"user_id": user.user_id},
-            data={"password": hash_password(user.password)},
+            where={"user_id": user_id},
+            data={"password": migrated},
         )
-    return f"Migrated {len(plaintext_users)} plaintext passwords to scrypt"
+    return f"Migrated {len(updates)} passwords to scrypt"
 
 
 def _hash_token_if_needed(token: str) -> str:

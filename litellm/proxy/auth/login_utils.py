@@ -40,7 +40,7 @@ from litellm.types.proxy.ui_sso import ReturnedUITokenObject
 
 
 async def _rehash_password_if_needed(user_id: str, password: str, stored: str) -> None:
-    """Rehash legacy password (SHA256) to scrypt on successful login."""
+    """Rehash a scrypt-wrapped legacy SHA256 password to plain scrypt on successful login."""
     if stored.startswith("scrypt:"):
         return
     from litellm.proxy.proxy_server import prisma_client
