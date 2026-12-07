@@ -209,7 +209,9 @@ export const getTeamTableColumns = ({
       header: "Spend / Budget",
       size: 200,
       enableSorting: false,
-      cell: ({ row }) => <SpendBudgetCell spend={row.original.spend} maxBudget={row.original.max_budget} />,
+      cell: ({ row }) => (
+        <SpendBudgetCell spend={row.original.spend} maxBudget={row.original.max_budget} limitRule="blocks-over-limit" />
+      ),
     },
     {
       id: "created_at",

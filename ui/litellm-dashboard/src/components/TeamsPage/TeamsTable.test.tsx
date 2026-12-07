@@ -108,8 +108,16 @@ it("renders a team row with alias, organization, and spend/budget", async () => 
     expect(screen.getByText("Acme Team")).toBeInTheDocument();
     expect(screen.getByText("Test Organization")).toBeInTheDocument();
     expect(screen.getByText("$42.5000")).toBeInTheDocument();
-    expect(screen.getByText("of $100")).toBeInTheDocument();
+    expect(screen.getByText("/ $100")).toBeInTheDocument();
   });
+});
+
+it("does not call a team exhausted at exactly its budget, because teams are blocked only above it", async () => {
+  mockUseTeamsTable.mockReturnValue(teamsResult([{ ...mockTeam, spend: 100, max_budget: 100 }]));
+  renderTable();
+
+  expect(await screen.findByText("Near budget")).toBeInTheDocument();
+  expect(screen.queryByText("Budget exhausted")).not.toBeInTheDocument();
 });
 
 it("renders the Resources cell with member, model, and key counts", () => {

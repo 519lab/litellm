@@ -63,70 +63,6 @@ vi.mock("../shared/errorUtils", () => ({
   parseErrorMessage: (e: any) => String(e),
 }));
 
-// Tremor components -> async factory, local React import, and named passthroughs
-vi.mock("@tremor/react", async () => {
-  const React = await import("react");
-
-  const makeNamedPassthrough = (tag: any, name: string) => {
-    function Named(props: any) {
-      const { children, ...rest } = props;
-      return React.createElement(tag, rest, children);
-    }
-    (Named as any).displayName = name;
-    return Named;
-  };
-
-  const Card = makeNamedPassthrough("div", "Card");
-  const Text = makeNamedPassthrough("span", "Text");
-  const Grid = makeNamedPassthrough("div", "Grid");
-  const Col = makeNamedPassthrough("div", "Col");
-  const TabGroup = makeNamedPassthrough("div", "TabGroup");
-  const TabList = makeNamedPassthrough("div", "TabList");
-  const TabPanels = makeNamedPassthrough("div", "TabPanels");
-  const TabPanel = makeNamedPassthrough("div", "TabPanel");
-  const Title = makeNamedPassthrough("h1", "Title");
-  const Badge = makeNamedPassthrough("span", "Badge");
-
-  function Button(props: any) {
-    const { children, onClick, ...rest } = props;
-    return React.createElement("button", { onClick, ...rest }, children);
-  }
-  (Button as any).displayName = "Button";
-
-  function Tab(props: any) {
-    const { children, ...rest } = props;
-    return React.createElement("button", { ...rest }, children);
-  }
-  (Tab as any).displayName = "Tab";
-
-  function TextInput(props: any) {
-    return React.createElement("input", { ...props });
-  }
-  (TextInput as any).displayName = "TextInput";
-
-  function TremorSelect(props: any) {
-    return React.createElement("select", { ...props });
-  }
-  (TremorSelect as any).displayName = "TremorSelect";
-
-  return {
-    Card,
-    Text,
-    Button,
-    Grid,
-    Col,
-    Tab,
-    TabList,
-    TabGroup,
-    TabPanel,
-    TabPanels,
-    Title,
-    Badge,
-    TextInput,
-    Select: TremorSelect,
-  };
-});
-
 // antd bits -> async factory & local React
 vi.mock("antd", async (importOriginal) => {
   const actual = await importOriginal<typeof import("antd")>();
@@ -182,7 +118,8 @@ vi.mock("@heroicons/react/outline", async () => {
   return { ArrowLeftIcon, TrashIcon, RefreshIcon };
 });
 
-vi.mock("lucide-react", async () => {
+vi.mock("lucide-react", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("lucide-react")>();
   const React = await import("react");
   function CopyIcon() {
     return React.createElement("span");
@@ -192,7 +129,7 @@ vi.mock("lucide-react", async () => {
     return React.createElement("span");
   }
   (CheckIcon as any).displayName = "CheckIcon";
-  return { CopyIcon, CheckIcon };
+  return { ...actual, CopyIcon, CheckIcon };
 });
 
 // Heavy children -> async factories & local React

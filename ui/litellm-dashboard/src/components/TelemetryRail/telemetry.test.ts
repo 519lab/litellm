@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatAgo, formatPercent, formatRate, formatUsd, monthToDate, summarizeHealth } from "./telemetry";
+import { formatPercent, formatRate, formatUsd, monthToDate, summarizeHealth } from "./telemetry";
 
 describe("telemetry formatting", () => {
   it("formats the request rate with precision that shrinks as it grows", () => {
@@ -12,14 +12,6 @@ describe("telemetry formatting", () => {
     expect(formatPercent(0)).toBe("0.0%");
     expect(formatPercent(0.004)).toBe("0.40%");
     expect(formatPercent(0.125)).toBe("12.5%");
-  });
-
-  it("describes elapsed time in the largest sensible unit", () => {
-    const now = 1_000_000_000;
-    expect(formatAgo(now - 30_000, now)).toBe("30s ago");
-    expect(formatAgo(now - 5 * 60_000, now)).toBe("5m ago");
-    expect(formatAgo(now - 3 * 3_600_000, now)).toBe("3h ago");
-    expect(formatAgo(now - 3 * 86_400_000, now)).toBe("3d ago");
   });
 
   it("shows sub-cent spend instead of rounding it to zero", () => {

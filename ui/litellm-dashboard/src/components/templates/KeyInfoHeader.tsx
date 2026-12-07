@@ -4,7 +4,6 @@ import {
   ArrowLeftOutlined,
   SyncOutlined,
   DeleteOutlined,
-  PlusOutlined,
   UserOutlined,
   CalendarOutlined,
   ClockCircleOutlined,
@@ -13,6 +12,8 @@ import {
   TransactionOutlined,
   FieldTimeOutlined,
 } from "@ant-design/icons";
+import { Plus } from "lucide-react";
+import { Button as UIButton } from "@/components/ui/button";
 import LabeledField from "../common_components/LabeledField";
 import DefaultProxyAdminTag from "../common_components/DefaultProxyAdminTag";
 
@@ -79,7 +80,7 @@ function UserField({ userAlias, userEmail, userId }: { userAlias?: string | null
         { label: "User ID", value: userId || null },
       ].map(({ label, value }) => (
         <div key={label} className="flex flex-col min-w-0">
-          <span className="text-gray-400">{label}</span>
+          <span className="text-muted-foreground">{label}</span>
           {value ? (
             <Typography.Text
               className="font-mono text-xs"
@@ -142,9 +143,10 @@ export function KeyInfoHeader({
     <div>
       {onCreateNew && (
         <div style={{ marginBottom: 16 }}>
-          <Button type="primary" icon={<PlusOutlined />} onClick={onCreateNew}>
-            Create New Key
-          </Button>
+          <UIButton onClick={onCreateNew}>
+            <Plus />
+            Create key
+          </UIButton>
         </div>
       )}
 
@@ -156,7 +158,12 @@ export function KeyInfoHeader({
 
       <Flex justify="space-between" align="start" style={{ marginBottom: 20 }}>
         <div>
-          <Title level={3} copyable={{ tooltips: ["Copy Key Alias", "Copied!"] }} style={{ margin: 0 }}>
+          <Title
+            level={3}
+            className="font-display"
+            copyable={{ tooltips: ["Copy Key Alias", "Copied!"] }}
+            style={{ margin: 0 }}
+          >
             {data.keyName}
           </Title>
           <Text type="secondary" copyable={{ text: data.keyId, tooltips: ["Copy Key ID", "Copied!"] }}>

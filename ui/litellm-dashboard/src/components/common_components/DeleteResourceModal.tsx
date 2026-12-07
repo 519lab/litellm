@@ -1,6 +1,15 @@
-import { Alert, Card, Descriptions, Input, Modal, Typography, theme } from "antd";
-import { ExclamationCircleOutlined } from "@ant-design/icons";
-import React, { useState, useEffect } from "react";
+import { Input, Modal } from "antd";
+import { TriangleAlert } from "lucide-react";
+import React, { useEffect, useState } from "react";
+
+import { cn } from "@/lib/cva.config";
+
+interface ResourceInformationItem {
+  label: string;
+  value: string | number | undefined | null;
+  code?: boolean;
+  className?: string;
+}
 
 interface DeleteResourceModalProps {
   isOpen: boolean;
@@ -8,16 +17,29 @@ interface DeleteResourceModalProps {
   alertMessage?: string;
   message: string;
   resourceInformationTitle?: string;
-  resourceInformation?: Array<
-    {
-      label: string;
-      value: string | number | undefined | null;
-    } & Omit<React.ComponentProps<typeof Typography.Text>, "children">
-  >;
+  resourceInformation?: ResourceInformationItem[];
   onCancel: () => void;
   onOk: () => void;
   confirmLoading: boolean;
   requiredConfirmation?: string;
+}
+
+function ResourcePanel({ title, items }: { title?: string; items: readonly ResourceInformationItem[] }) {
+  return (
+    <section className="rounded-lg border border-err/30 bg-err/5">
+      {title && <h4 className="border-b border-err/20 px-4 py-2 text-sm font-semibold text-foreground">{title}</h4>}
+      <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1.5 px-4 py-3 text-sm">
+        {items.map(({ label, value, code, className }) => (
+          <React.Fragment key={label}>
+            <dt className="font-medium text-muted-foreground">{label}</dt>
+            <dd className={cn("min-w-0 break-all text-foreground", code && "font-mono text-xs", className)}>
+              {value ?? "-"}
+            </dd>
+          </React.Fragment>
+        ))}
+      </dl>
+    </section>
+  );
 }
 
 export default function DeleteResourceModal({
@@ -32,8 +54,6 @@ export default function DeleteResourceModal({
   confirmLoading,
   requiredConfirmation,
 }: DeleteResourceModalProps) {
-  const { Title, Text } = Typography;
-  const { token } = theme.useToken();
   const [requiredConfirmationInput, setRequiredConfirmationInput] = useState("");
 
   useEffect(() => {
@@ -44,7 +64,7 @@ export default function DeleteResourceModal({
 
   return (
     <Modal
-      title={title}
+      title={<span className="font-display">{title}</span>}
       open={isOpen}
       onOk={onOk}
       onCancel={onCancel}
@@ -58,49 +78,28 @@ export default function DeleteResourceModal({
       cancelButtonProps={{ disabled: confirmLoading }}
     >
       <div className="space-y-4">
-        {alertMessage && <Alert message={alertMessage} type="warning" />}
-        <Card
-          title={resourceInformationTitle}
-          className="mt-4"
-          styles={{
-            body: { padding: "16px" },
-            header: {
-              backgroundColor: token.colorErrorBg,
-              borderColor: token.colorErrorBorder,
-            },
-          }}
-          style={{
-            backgroundColor: token.colorErrorBg,
-            borderColor: token.colorErrorBorder,
-          }}
-        >
-          <Descriptions column={1} size="small">
-            {resourceInformation &&
-              resourceInformation.map(({ label, value, ...textProps }) => (
-                <Descriptions.Item key={label} label={<span className="font-semibold">{label}</span>}>
-                  <Text {...textProps}>{value ?? "-"}</Text>
-                </Descriptions.Item>
-              ))}
-          </Descriptions>
-        </Card>
-        <div>
-          <Text>{message}</Text>
-        </div>
+        {alertMessage && (
+          <p className="flex items-start gap-2 rounded-md border border-warn/30 bg-warn/10 px-3 py-2 text-sm text-warn">
+            <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            <span>{alertMessage}</span>
+          </p>
+        )}
+        {(resourceInformationTitle || resourceInformation) && (
+          <ResourcePanel title={resourceInformationTitle} items={resourceInformation ?? []} />
+        )}
+        <p className="text-sm text-foreground">{message}</p>
         {requiredConfirmation && (
-          <div className="mb-6 mt-4 pt-4 border-t border-gray-200 dark:border-gray-700">
-            <Text className="block text-base font-medium text-gray-700 dark:text-gray-300 mb-2">
-              <Text>Type </Text>
-              <Text strong type="danger">
-                {requiredConfirmation}
-              </Text>
-              <Text> to confirm deletion:</Text>
-            </Text>
+          <div className="border-t border-border pt-4">
+            <label htmlFor="delete-resource-confirmation" className="mb-2 block text-sm text-muted-foreground">
+              Type <span className="font-mono font-semibold text-err">{requiredConfirmation}</span> to confirm deletion:
+            </label>
             <Input
+              id="delete-resource-confirmation"
               value={requiredConfirmationInput}
               onChange={(e) => setRequiredConfirmationInput(e.target.value)}
               placeholder={requiredConfirmation}
-              className="rounded-md"
-              prefix={<ExclamationCircleOutlined style={{ color: token.colorError }} />}
+              className="font-mono"
+              status={requiredConfirmationInput && requiredConfirmationInput !== requiredConfirmation ? "error" : ""}
               autoFocus
             />
           </div>

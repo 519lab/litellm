@@ -150,6 +150,23 @@ describe("KeyInfoView overview budget display (LIT-2845)", () => {
     expect(screen.queryByText(/of \$0$/)).not.toBeInTheDocument();
   });
 
+  it("shows a spend and budget below a hundredth of a cent instead of rounding both to zero", async () => {
+    renderWithProviders(
+      <KeyInfoView
+        keyData={{ ...MOCK_KEY_DATA, spend: 0.0000096, max_budget: 0.00001 }}
+        onClose={() => {}}
+        keyId={"test-key-id"}
+        onKeyDataUpdate={() => {}}
+        teams={[]}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("$0.0000096")).toBeInTheDocument();
+    });
+    expect(screen.getByText(/of \$0\.00001/)).toBeInTheDocument();
+  });
+
   it("still renders whole-dollar max_budget with 2-decimal precision", async () => {
     renderWithProviders(
       <KeyInfoView

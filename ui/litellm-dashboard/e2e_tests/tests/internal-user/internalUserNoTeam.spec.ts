@@ -21,7 +21,7 @@ test.describe("Internal User with no team memberships", () => {
     await dismissFeedbackPopup(page);
 
     // Open the Create Key modal.
-    await page.getByRole("button", { name: /Create New Key/i }).click();
+    await page.getByTestId("create-key-button").click();
     await expect(page.getByText("Key Ownership")).toBeVisible({ timeout: 10_000 });
 
     const teamSelect = page.locator(".ant-select", { hasText: "Search or select a team" });
