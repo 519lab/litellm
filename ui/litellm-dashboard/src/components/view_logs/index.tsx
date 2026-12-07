@@ -212,11 +212,13 @@ export default function SpendLogsTable({ accessToken, token, userRole, userID, p
     searchTerm,
     filterByCurrentUser,
   ]);
-  const freshRowIds = useFreshRowIds(
-    deferredData.map((row) => row.request_id),
-    rowScope,
-    isLiveTail && currentPage === 1 && !isLogsLoading,
-  );
+  const freshRowIds = useFreshRowIds({
+    ids: deferredData.map((row) => row.request_id),
+    scope: rowScope,
+    version: logsQuery.dataUpdatedAt,
+    settled: !isLogsLoading && !isStale,
+    live: isLiveTail && currentPage === 1,
+  });
 
   const columnToggles = useMemo<readonly ColumnToggle[]>(
     () =>

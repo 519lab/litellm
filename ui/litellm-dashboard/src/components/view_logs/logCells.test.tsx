@@ -1,7 +1,19 @@
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import type { LogEntry } from "./columns";
-import { DurationCell, StatusLed, durationTone, timeToFirstTokenMs } from "./logCells";
+import { getProviderLogoAndName } from "../provider_info_helpers";
+import {
+  CostCell,
+  DurationCell,
+  ModelCell,
+  StatusLed,
+  TagsCell,
+  TokensCell,
+  TypeCell,
+  durationTone,
+  timeToFirstTokenMs,
+} from "./logCells";
 
 const logEntry = (overrides: Partial<LogEntry>): LogEntry => ({
   request_id: "req-1",
@@ -27,12 +39,14 @@ describe("StatusLed", () => {
     render(<StatusLed row={logEntry({ metadata: { status: "failure" } })} />);
     const label = screen.getByText("Failure");
     expect(label).toHaveClass("sr-only");
-    expect(label.parentElement?.querySelector(".led")).toHaveClass("text-err");
+    expect(label.parentElement?.querySelector(".led")).toHaveClass("text-err", "rotate-45");
   });
 
   it("treats a missing status as success", () => {
     render(<StatusLed row={logEntry({})} />);
-    expect(screen.getByText("Success").parentElement?.querySelector(".led")).toHaveClass("text-ok");
+    const led = screen.getByText("Success").parentElement?.querySelector(".led");
+    expect(led).toHaveClass("text-ok");
+    expect(led).not.toHaveClass("rotate-45");
   });
 });
 
@@ -60,5 +74,91 @@ describe("timeToFirstTokenMs", () => {
 
   it("measures from the start time for a streamed request", () => {
     expect(timeToFirstTokenMs(logEntry({ completionStartTime: "2026-07-07T09:50:13.250Z" }))).toBe(250);
+  });
+});
+
+describe("CostCell", () => {
+  it("shows the session total with its label and the MCP share for a multi-call session", () => {
+    render(
+      <CostCell
+        row={logEntry({
+          spend: 0.01,
+          session_total_count: 3,
+          session_total_spend: 0.06,
+          mcp_tool_call_count: 2,
+          mcp_tool_call_spend: 0.002,
+        })}
+      />,
+    );
+    expect(screen.getByText("$0.060000")).toBeInTheDocument();
+    expect(screen.getByText("session total")).toBeInTheDocument();
+    expect(screen.getByText(/from 2 MCP/)).toHaveClass("text-warn");
+  });
+
+  it("shows the request's own spend without the session label for a single call", () => {
+    render(<CostCell row={logEntry({ spend: 0.0042 })} />);
+    expect(screen.getByText("$0.004200")).toBeInTheDocument();
+    expect(screen.queryByText("session total")).not.toBeInTheDocument();
+  });
+});
+
+describe("TypeCell", () => {
+  it("counts each kind of call in a mixed session", async () => {
+    const user = userEvent.setup();
+    render(
+      <TypeCell
+        row={logEntry({ session_total_count: 4, session_llm_count: 2, session_agent_count: 1, session_mcp_count: 1 })}
+      />,
+    );
+    await user.hover(screen.getByText("4"));
+    expect(await screen.findByText("2 LLM • 1 Agent • 1 MCP")).toBeInTheDocument();
+  });
+
+  it("labels a single MCP call", () => {
+    render(<TypeCell row={logEntry({ call_type: "call_mcp_tool" })} />);
+    expect(screen.getByText("MCP")).toBeInTheDocument();
+  });
+});
+
+describe("ModelCell", () => {
+  it("prefers the MCP server logo and falls back to the provider logo when it is empty", () => {
+    const mcpLogo = render(
+      <ModelCell
+        row={logEntry({
+          custom_llm_provider: "anthropic",
+          metadata: { mcp_tool_call_metadata: { mcp_server_logo_url: "https://example.com/mcp.png" } },
+        })}
+      />,
+    );
+    expect(mcpLogo.container.querySelector("img")).toHaveAttribute("src", "https://example.com/mcp.png");
+    mcpLogo.unmount();
+
+    const fallback = render(
+      <ModelCell
+        row={logEntry({
+          custom_llm_provider: "anthropic",
+          metadata: { mcp_tool_call_metadata: { mcp_server_logo_url: "" } },
+        })}
+      />,
+    );
+    expect(fallback.container.querySelector("img")).toHaveAttribute("src", getProviderLogoAndName("anthropic").logo);
+  });
+});
+
+describe("TagsCell and TokensCell", () => {
+  it("shows the first tag with a count of the rest, and a dash without tags", () => {
+    const tagged = render(<TagsCell tags={{ team: "core", env: "prod", app: "chat" }} />);
+    expect(screen.getByText("team: core +2")).toBeInTheDocument();
+    tagged.unmount();
+
+    render(<TagsCell tags={{}} />);
+    expect(screen.getByText("-")).toBeInTheDocument();
+  });
+
+  it("shows zero for missing token counts", () => {
+    const { container } = render(
+      <TokensCell row={logEntry({ total_tokens: 0, prompt_tokens: 0, completion_tokens: 0 })} />,
+    );
+    expect(container).toHaveTextContent("0(0+0)");
   });
 });

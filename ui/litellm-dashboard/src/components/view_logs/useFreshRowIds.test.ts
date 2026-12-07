@@ -13,44 +13,71 @@ describe("newRowIds", () => {
   });
 });
 
-describe("useFreshRowIds", () => {
-  const render = (initial: { ids: string[]; scope: string; enabled: boolean }) =>
-    renderHook(({ ids, scope, enabled }) => useFreshRowIds(ids, scope, enabled), { initialProps: initial });
+type Query = Parameters<typeof useFreshRowIds>[0];
 
+const settledPage = (ids: string[], version: number, overrides: Partial<Query> = {}): Query => ({
+  ids,
+  scope: "page-1",
+  version,
+  settled: true,
+  live: true,
+  ...overrides,
+});
+
+const renderFresh = (initial: Query) => renderHook((query: Query) => useFreshRowIds(query), { initialProps: initial });
+
+describe("useFreshRowIds", () => {
   it("highlights nothing on the first load", () => {
-    const { result } = render({ ids: ["a", "b"], scope: "page-1", enabled: true });
+    const { result } = renderFresh(settledPage(["a", "b"], 1));
     expect([...result.current]).toEqual([]);
   });
 
   it("highlights only the rows a refresh of the same view added", () => {
-    const { result, rerender } = render({ ids: ["b", "c"], scope: "page-1", enabled: true });
+    const { result, rerender } = renderFresh(settledPage(["b", "c"], 1));
 
-    rerender({ ids: ["a", "b", "c"], scope: "page-1", enabled: true });
+    rerender(settledPage(["a", "b", "c"], 2));
 
     expect([...result.current]).toEqual(["a"]);
   });
 
-  it("highlights nothing when the rows change because the view changed", () => {
-    const { result, rerender } = render({ ids: ["b", "c"], scope: "page-1", enabled: true });
+  it("highlights nothing when a new view arrives after the old rows were shown under its scope", () => {
+    const { result, rerender } = renderFresh(settledPage(["b", "c"], 1));
 
-    rerender({ ids: ["x", "y"], scope: "page-2", enabled: true });
+    rerender(settledPage(["b", "c"], 1, { scope: "page-2", settled: false }));
+    rerender(settledPage(["x", "y"], 2, { scope: "page-2" }));
 
     expect([...result.current]).toEqual([]);
   });
 
-  it("keeps the last refresh's highlight while the rows stay the same", () => {
-    const { result, rerender } = render({ ids: ["b"], scope: "page-1", enabled: true });
-    rerender({ ids: ["a", "b"], scope: "page-1", enabled: true });
+  it("highlights nothing while a deferred search catches up, then nothing once it has", () => {
+    const { result, rerender } = renderFresh(settledPage(["a"], 1, { scope: "search-abc" }));
 
-    rerender({ ids: ["a", "b"], scope: "page-1", enabled: true });
+    rerender(settledPage(["a"], 1, { scope: "search-ab", settled: false }));
+    expect([...result.current]).toEqual([]);
+    rerender(settledPage(["a", "b", "c"], 1, { scope: "search-ab" }));
 
-    expect([...result.current]).toEqual(["a"]);
+    expect([...result.current]).toEqual([]);
   });
 
-  it("highlights nothing while live tail is off", () => {
-    const { result, rerender } = render({ ids: ["b"], scope: "page-1", enabled: false });
+  it("drops the last highlight when a refetch brings the same rows back", () => {
+    const { result, rerender } = renderFresh(settledPage(["b"], 1));
+    rerender(settledPage(["a", "b"], 2));
+    expect([...result.current]).toEqual(["a"]);
 
-    rerender({ ids: ["a", "b"], scope: "page-1", enabled: false });
+    rerender(settledPage(["a", "b"], 2, { settled: false }));
+    rerender(settledPage(["a", "b"], 3));
+
+    expect([...result.current]).toEqual([]);
+  });
+
+  it("does not replay an old highlight when live tail is switched back on", () => {
+    const { result, rerender } = renderFresh(settledPage(["b"], 1));
+    rerender(settledPage(["a", "b"], 2));
+
+    rerender(settledPage(["a", "b"], 2, { live: false }));
+    expect([...result.current]).toEqual([]);
+    rerender(settledPage(["z", "a", "b"], 3, { live: false }));
+    rerender(settledPage(["z", "a", "b"], 3));
 
     expect([...result.current]).toEqual([]);
   });

@@ -211,11 +211,17 @@ describe("SpendLogsTable live tail highlight", () => {
     response: {},
   });
 
-  const serveRows = (requestIds: readonly string[]) =>
+  const serveRows = (requestIds: readonly string[], version: number) =>
     vi.mocked(useLogFilterLogic).mockImplementation(
       () =>
         ({
-          logsQuery: { isLoading: false, isFetching: false, isPlaceholderData: false, refetch: vi.fn() },
+          logsQuery: {
+            isLoading: false,
+            isFetching: false,
+            isPlaceholderData: false,
+            dataUpdatedAt: version,
+            refetch: vi.fn(),
+          },
           filteredLogs: { data: requestIds.map(row), total: requestIds.length, page: 1, page_size: 50, total_pages: 1 },
           allTeams: [],
           handleFilterChange: vi.fn(),
@@ -233,11 +239,11 @@ describe("SpendLogsTable live tail highlight", () => {
 
   it("marks only the requests a live tail refresh added", async () => {
     sessionStorage.setItem("isLiveTail", "true");
-    serveRows(["req-old"]);
+    serveRows(["req-old"], 1);
     const { rerender } = renderWithProviders(<SpendLogsTable {...props} />);
     expect(await screen.findByText("req-old")).toBeInTheDocument();
 
-    serveRows(["req-new", "req-old"]);
+    serveRows(["req-new", "req-old"], 2);
     rerender(<SpendLogsTable {...props} />);
 
     await waitFor(() => expect(screen.getByText("req-new").closest("tr")).toHaveClass("row-enter"));
@@ -245,13 +251,29 @@ describe("SpendLogsTable live tail highlight", () => {
     expect(screen.getByText("req-new").closest("tr")).toHaveClass("h-10");
   });
 
+  it("marks nothing when clearing a search brings rows back into view", async () => {
+    const user = userEvent.setup();
+    sessionStorage.setItem("isLiveTail", "true");
+    serveRows(["req-alpha", "req-beta"], 1);
+    renderWithProviders(<SpendLogsTable {...props} />);
+    expect(await screen.findByText("req-beta")).toBeInTheDocument();
+
+    const search = screen.getByPlaceholderText("Search by Request ID");
+    await user.type(search, "alpha");
+    await waitFor(() => expect(screen.queryByText("req-beta")).not.toBeInTheDocument());
+    await user.clear(search);
+
+    expect(await screen.findByText("req-beta")).toBeInTheDocument();
+    expect(screen.getByText("req-beta").closest("tr")).not.toHaveClass("row-enter");
+  });
+
   it("marks nothing when live tail is off", async () => {
     sessionStorage.setItem("isLiveTail", "false");
-    serveRows(["req-old"]);
+    serveRows(["req-old"], 1);
     const { rerender } = renderWithProviders(<SpendLogsTable {...props} />);
     expect(await screen.findByText("req-old")).toBeInTheDocument();
 
-    serveRows(["req-new", "req-old"]);
+    serveRows(["req-new", "req-old"], 2);
     rerender(<SpendLogsTable {...props} />);
 
     expect(await screen.findByText("req-new")).toBeInTheDocument();

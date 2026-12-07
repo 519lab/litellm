@@ -25,7 +25,7 @@ export function StatusLed({ row }: { row: LogEntry }) {
   const label = failed ? "Failure" : "Success";
   return (
     <span className="flex items-center justify-center" title={label}>
-      <span className={cn("led", failed ? "text-err" : "text-ok")} aria-hidden="true" />
+      <span className={cn("led", failed ? "rotate-45 rounded-[1px] text-err" : "text-ok")} aria-hidden="true" />
       <span className="sr-only">{label}</span>
     </span>
   );
@@ -144,7 +144,7 @@ export function TokensCell({ row }: { row: LogEntry }) {
 }
 
 const logoUrl = (row: LogEntry, provider: string): string =>
-  row.metadata?.mcp_tool_call_metadata?.mcp_server_logo_url ?? (provider ? getProviderLogoAndName(provider).logo : "");
+  row.metadata?.mcp_tool_call_metadata?.mcp_server_logo_url || (provider ? getProviderLogoAndName(provider).logo : "");
 
 export function ModelCell({ row }: { row: LogEntry }) {
   const provider = row.custom_llm_provider;
