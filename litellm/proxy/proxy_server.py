@@ -12123,7 +12123,7 @@ async def model_info_v2(
             all_models += [user_model]
 
         if model is not None:
-            all_models = [m for m in all_models if m["model_name"] == model]
+            all_models = [m for m in all_models if _translate_model_name_for_response(m).get("model_name") == model]
 
         # Apply search filter if provided
         all_models, _ = await _apply_search_filter_to_models(

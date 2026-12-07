@@ -366,3 +366,20 @@ def test_v2_model_info_labels_each_row_with_the_provider_its_count_uses(client, 
     labels = [m["provider"] for m in body["data"]]
     assert labels == ["anthropic"] * 3 + ["openai"] * 3
     assert {p: labels.count(p) for p in set(labels)} == body["provider_counts"]
+
+
+def test_v2_model_info_model_filter_matches_a_team_model_by_its_public_name(client, auth_as, mixed_provider_router):
+    mixed_provider_router.model_list.append(
+        {
+            "model_name": "model_name_team-1_abc",
+            "litellm_params": {"model": "anthropic/claude-haiku-5-5"},
+            "model_info": {"id": "team-row", "team_id": "team-1", "team_public_model_name": "team-claude"},
+        }
+    )
+
+    with auth_as():
+        public = client.get("/v2/model/info", params={"model": "team-claude"}).json()
+        plain = client.get("/v2/model/info", params={"model": "gpt-1"}).json()
+
+    assert [(m["model_name"], m["model_info"]["id"]) for m in public["data"]] == [("team-claude", "team-row")]
+    assert [m["model_info"]["id"] for m in plain["data"]] == ["gpt-1"]
