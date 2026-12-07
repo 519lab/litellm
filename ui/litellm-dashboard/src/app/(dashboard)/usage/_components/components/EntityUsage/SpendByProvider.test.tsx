@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import SpendByProvider from "./SpendByProvider";
+import SpendByProvider, { visibleProviders } from "./SpendByProvider";
 
 vi.mock("@/components/shared/chart_loader", () => ({
   ChartLoader: ({ isDateChanging }: { isDateChanging: boolean }) => (
@@ -200,12 +200,13 @@ describe("SpendByProvider", () => {
     expect(screen.getByText("1,234,567")).toBeInTheDocument();
   });
 
-  it("should render zero spend as a dash when Show Zero Spend is on", () => {
+  it("lists zero spend providers at $0.00 once Show Zero Spend is on", () => {
     render(<SpendByProvider loading={false} isDateChanging={false} providerSpend={mockProviderSpend} />);
-    fireEvent.click(screen.getAllByRole("switch")[0]);
-    expect(screen.getAllByText("google").length).toBeGreaterThan(0);
-    expect(screen.getByText("-")).toBeInTheDocument();
     expect(screen.queryByText("$0.00")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("switch", { name: "Show Zero Spend" }));
+    expect(screen.getAllByText("google").length).toBeGreaterThan(0);
+    expect(screen.getByText("$0.00")).toBeInTheDocument();
+    expect(screen.queryByText("unknown")).not.toBeInTheDocument();
   });
 
   it("should filter data correctly when both toggles are off", () => {
@@ -216,7 +217,7 @@ describe("SpendByProvider", () => {
     expect(screen.queryByText("unknown")).not.toBeInTheDocument();
   });
 
-  it("renders one cyan donut sector per visible provider with the $ total as center label", () => {
+  it("renders one donut sector per visible provider in the chart colors with the $ total as center label", () => {
     const { container } = render(
       <SpendByProvider loading={false} isDateChanging={false} providerSpend={mockProviderSpend} />,
     );
@@ -224,7 +225,7 @@ describe("SpendByProvider", () => {
     const sectors = container.querySelectorAll(".recharts-pie-sector path");
     expect(sectors).toHaveLength(2);
     const fills = new Set(Array.from(sectors).map((sector) => sector.getAttribute("fill")));
-    expect(fills).toEqual(new Set(["var(--color-cyan-500, #06b6d4)"]));
+    expect(fills).toEqual(new Set(["var(--chart-1)", "var(--chart-2)"]));
 
     const centerLabels = Array.from(container.querySelectorAll("text.fill-foreground")).map((text) => text.textContent);
     expect(centerLabels).toContain("$351.25");
@@ -256,7 +257,7 @@ describe("SpendByProvider", () => {
     expect(container.querySelectorAll(".recharts-pie-sector path")).toHaveLength(1);
     expect(container.querySelector("text.fill-foreground")?.textContent).toBe("$150.50");
 
-    fireEvent.click(screen.getAllByRole("switch")[1]);
+    fireEvent.click(screen.getByRole("switch", { name: "Show Unknown" }));
 
     expect(container.querySelectorAll(".recharts-pie-sector path")).toHaveLength(2);
     expect(container.querySelector("text.fill-foreground")?.textContent).toBe("$200.50");
@@ -284,5 +285,25 @@ describe("SpendByProvider", () => {
     render(<SpendByProvider loading={false} isDateChanging={false} providerSpend={providerSpendWithMixed} />);
     expect(screen.getAllByText("provider1").length).toBeGreaterThan(0);
     expect(screen.queryByText("provider2")).not.toBeInTheDocument();
+  });
+});
+
+describe("visibleProviders", () => {
+  const row = (provider: string, spend: number) => ({
+    provider,
+    spend,
+    requests: 1,
+    successful_requests: 1,
+    failed_requests: 0,
+    tokens: 1,
+  });
+  const rows = [row("openai", 2), row("google", 0), row("Unknown", 3)];
+
+  it("keeps unknown out unless asked for, whatever it spent, and zero spend out unless asked for", () => {
+    const names = (filter: { includeZeroSpend: boolean; includeUnknown: boolean }) =>
+      visibleProviders(rows, filter).map((r) => r.provider);
+    expect(names({ includeZeroSpend: false, includeUnknown: false })).toEqual(["openai"]);
+    expect(names({ includeZeroSpend: true, includeUnknown: false })).toEqual(["openai", "google"]);
+    expect(names({ includeZeroSpend: false, includeUnknown: true })).toEqual(["openai", "Unknown"]);
   });
 });

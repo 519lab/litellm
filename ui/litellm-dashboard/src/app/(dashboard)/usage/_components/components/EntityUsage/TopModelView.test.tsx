@@ -17,12 +17,12 @@ describe("TopModelView", () => {
 
   it("should display table view button", () => {
     render(<TopModelView topModels={[]} topModelsLimit={5} setTopModelsLimit={mockSetTopModelsLimit} />);
-    expect(screen.getByRole("button", { name: "Table View" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Table View" })).toBeInTheDocument();
   });
 
   it("should display chart view button", () => {
     render(<TopModelView topModels={[]} topModelsLimit={5} setTopModelsLimit={mockSetTopModelsLimit} />);
-    expect(screen.getByRole("button", { name: "Chart View" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Chart View" })).toBeInTheDocument();
   });
 
   it("should display all table column headers", () => {
@@ -55,7 +55,7 @@ describe("TopModelView", () => {
     expect(screen.getByText("100")).toBeInTheDocument();
     const failedRequestsCell = screen
       .getAllByText("5")
-      .find((el) => el.closest("span")?.classList.contains("text-red-600"));
+      .find((el) => el.closest("span")?.classList.contains("text-err"));
     expect(failedRequestsCell).toBeDefined();
     expect(screen.getByText("50,000")).toBeInTheDocument();
   });
@@ -64,26 +64,29 @@ describe("TopModelView", () => {
     const user = userEvent.setup();
     render(<TopModelView topModels={[]} topModelsLimit={5} setTopModelsLimit={mockSetTopModelsLimit} />);
 
-    const chartViewButton = screen.getByRole("button", { name: "Chart View" });
+    const chartViewButton = screen.getByRole("tab", { name: "Chart View" });
     await user.click(chartViewButton);
 
-    expect(chartViewButton).toHaveClass("bg-blue-100");
+    expect(chartViewButton).toHaveAttribute("aria-selected", "true");
+    expect(screen.queryByText("Model")).not.toBeInTheDocument();
   });
 
   it("should switch to table view when table view button is clicked", async () => {
     const user = userEvent.setup();
     render(<TopModelView topModels={[]} topModelsLimit={5} setTopModelsLimit={mockSetTopModelsLimit} />);
 
-    const chartViewButton = screen.getByRole("button", { name: "Chart View" });
-    const tableViewButton = screen.getByRole("button", { name: "Table View" });
+    const chartViewButton = screen.getByRole("tab", { name: "Chart View" });
+    const tableViewButton = screen.getByRole("tab", { name: "Table View" });
 
     await user.click(chartViewButton);
+    expect(screen.queryByText("Model")).not.toBeInTheDocument();
     await user.click(tableViewButton);
 
-    expect(tableViewButton).toHaveClass("bg-blue-100");
+    expect(tableViewButton).toHaveAttribute("aria-selected", "true");
+    expect(await screen.findByText("Model")).toBeInTheDocument();
   });
 
-  it("renders one cyan bar per model with model names on the axis in chart view", async () => {
+  it("renders one chart-token bar per model with model names on the axis in chart view", async () => {
     const user = userEvent.setup();
     const { container } = render(
       <TopModelView
@@ -108,12 +111,12 @@ describe("TopModelView", () => {
       />,
     );
 
-    await user.click(screen.getByRole("button", { name: "Chart View" }));
+    await user.click(screen.getByRole("tab", { name: "Chart View" }));
 
     const bars = container.querySelectorAll("path.recharts-rectangle");
     expect(bars).toHaveLength(2);
     const fills = new Set(Array.from(bars).map((bar) => bar.getAttribute("fill")));
-    expect(fills).toEqual(new Set(["var(--color-cyan-500, #06b6d4)"]));
+    expect(fills).toEqual(new Set(["var(--chart-1)"]));
     expect(screen.getAllByText("gpt-4").length).toBeGreaterThan(0);
     expect(screen.getAllByText("claude-3").length).toBeGreaterThan(0);
   });
@@ -214,7 +217,7 @@ describe("TopModelView", () => {
     expect(screen.getAllByText("0").length).toBeGreaterThan(0);
   });
 
-  it("should display successful requests with green styling", () => {
+  it("should display successful requests in the success tone", () => {
     render(
       <TopModelView
         topModels={[
@@ -230,13 +233,11 @@ describe("TopModelView", () => {
         setTopModelsLimit={mockSetTopModelsLimit}
       />,
     );
-    const successfulCell = screen
-      .getAllByText("50")
-      .find((el) => el.closest("span")?.classList.contains("text-green-600"));
+    const successfulCell = screen.getAllByText("50").find((el) => el.closest("span")?.classList.contains("text-ok"));
     expect(successfulCell).toBeDefined();
   });
 
-  it("should display failed requests with red styling", () => {
+  it("should display failed requests in the error tone", () => {
     render(
       <TopModelView
         topModels={[
@@ -252,7 +253,7 @@ describe("TopModelView", () => {
         setTopModelsLimit={mockSetTopModelsLimit}
       />,
     );
-    const failedCell = screen.getAllByText("5").find((el) => el.closest("span")?.classList.contains("text-red-600"));
+    const failedCell = screen.getAllByText("5").find((el) => el.closest("span")?.classList.contains("text-err"));
     expect(failedCell).toBeDefined();
   });
 

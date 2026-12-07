@@ -1,133 +1,102 @@
+import { useId, useState } from "react";
 import { DonutChart } from "@/components/shared/charts";
-import { MoneyCell } from "@/components/shared/table_cells";
-import { formatNumberWithCommas } from "@/utils/dataUtils";
-import { InfoCircleOutlined } from "@ant-design/icons";
-import {
-  Card,
-  Col,
-  Grid,
-  Switch,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeaderCell,
-  TableRow,
-  Title,
-} from "@tremor/react";
-import { Tooltip } from "antd";
-import React, { useState } from "react";
-import { ProviderLogo } from "@/components/molecules/models/ProviderLogo";
 import { ChartLoader } from "@/components/shared/chart_loader";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { formatNumberWithCommas } from "@/utils/dataUtils";
+import { UsageBreakdownTable } from "../UsageBreakdownTable";
+import { UsagePanel } from "../UsagePanel";
+import { PROVIDER_COLORS, renderProviderName } from "./EntityProviderUsage";
 
-type ProviderSpendData = {
+export interface ProviderSpendData {
   provider: string;
   spend: number;
   requests: number;
   successful_requests: number;
   failed_requests: number;
   tokens: number;
-};
+}
+
+interface ProviderFilter {
+  includeZeroSpend: boolean;
+  includeUnknown: boolean;
+}
 
 interface SpendByProviderProps {
   loading: boolean;
   isDateChanging: boolean;
-  providerSpend: ProviderSpendData[];
+  providerSpend: readonly ProviderSpendData[];
 }
 
-const SpendByProvider: React.FC<SpendByProviderProps> = ({ loading, isDateChanging, providerSpend }) => {
+export const visibleProviders = (
+  rows: readonly ProviderSpendData[],
+  { includeZeroSpend, includeUnknown }: ProviderFilter,
+): ProviderSpendData[] =>
+  rows.filter((row) =>
+    row.provider?.toLowerCase() === "unknown" ? includeUnknown : includeZeroSpend || row.spend > 0,
+  );
+
+function FilterSwitch({
+  label,
+  checked,
+  onChange,
+}: {
+  label: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  const id = useId();
+  return (
+    <span className="flex items-center gap-2">
+      <Switch id={id} size="sm" checked={checked} onCheckedChange={onChange} />
+      <Label htmlFor={id} className="font-mono text-[11px] font-normal text-muted-foreground">
+        {label}
+      </Label>
+    </span>
+  );
+}
+
+export default function SpendByProvider({ loading, isDateChanging, providerSpend }: SpendByProviderProps) {
   const [includeZeroSpend, setIncludeZeroSpend] = useState(false);
   const [includeUnknown, setIncludeUnknown] = useState(false);
-
-  const filteredProviderSpend = providerSpend.filter((provider) => {
-    const isUnknown = provider.provider?.toLowerCase() === "unknown";
-
-    // If includeUnknown is true, always include unknown provider
-    if (isUnknown) {
-      return includeUnknown;
-    }
-
-    // If includeZeroSpend is true, include all providers (including those with 0 spend)
-    // Otherwise, only include providers with spend > 0
-    if (includeZeroSpend) {
-      return true;
-    }
-
-    return provider.spend > 0;
-  });
+  const rows = visibleProviders(providerSpend, { includeZeroSpend, includeUnknown }).map((row, index) => ({
+    ...row,
+    key: `${row.provider ?? ""}-${index}`,
+    name: row.provider ?? "",
+  }));
 
   return (
-    <Card className="h-full">
-      <div className="flex justify-between items-center mb-4">
-        <Title>Spend by Provider</Title>
-        <div className="flex items-center gap-4">
-          <div className="flex items-center gap-2">
-            <label className="text-sm text-gray-700">Show Zero Spend</label>
-            <Switch checked={includeZeroSpend} onChange={setIncludeZeroSpend} />
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="flex items-center gap-1">
-              <label className="text-sm text-gray-700">Show Unknown</label>
-              <Tooltip title="Requests that failed to route to a provider">
-                <InfoCircleOutlined className="text-gray-400 hover:text-gray-600" />
-              </Tooltip>
-            </div>
-            <Switch checked={includeUnknown} onChange={setIncludeUnknown} />
-          </div>
-        </div>
-      </div>
+    <UsagePanel
+      className="h-full"
+      title="Spend by Provider"
+      description="Unknown covers requests that failed before reaching a provider"
+      aside={
+        <span className="flex flex-wrap items-center gap-4">
+          <FilterSwitch label="Show Zero Spend" checked={includeZeroSpend} onChange={setIncludeZeroSpend} />
+          <FilterSwitch label="Show Unknown" checked={includeUnknown} onChange={setIncludeUnknown} />
+        </span>
+      }
+    >
       {loading ? (
         <ChartLoader isDateChanging={isDateChanging} />
       ) : (
-        <Grid numItems={2}>
-          <Col numColSpan={1}>
-            <DonutChart
-              className="mt-4 h-40"
-              data={filteredProviderSpend}
-              index="provider"
-              category="spend"
-              valueFormatter={(value) => `$${formatNumberWithCommas(value, 2)}`}
-              colors={["cyan"]}
-              showLabel
-              startAngle={90}
-              endAngle={-270}
-            />
-          </Col>
-          <Col numColSpan={1}>
-            <Table>
-              <TableHead>
-                <TableRow>
-                  <TableHeaderCell>Provider</TableHeaderCell>
-                  <TableHeaderCell>Spend</TableHeaderCell>
-                  <TableHeaderCell className="text-green-600">Successful</TableHeaderCell>
-                  <TableHeaderCell className="text-red-600">Failed</TableHeaderCell>
-                  <TableHeaderCell>Tokens</TableHeaderCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {filteredProviderSpend.map((provider) => (
-                  <TableRow key={provider.provider}>
-                    <TableCell>
-                      <div className="flex items-center space-x-2">
-                        {provider.provider && <ProviderLogo provider={provider.provider} className="w-4 h-4" />}
-                        <span>{provider.provider}</span>
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <MoneyCell value={provider.spend} decimals={2} />
-                    </TableCell>
-                    <TableCell className="text-green-600">{provider.successful_requests.toLocaleString()}</TableCell>
-                    <TableCell className="text-red-600">{provider.failed_requests.toLocaleString()}</TableCell>
-                    <TableCell>{provider.tokens.toLocaleString()}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </Col>
-        </Grid>
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          <DonutChart
+            className="h-40"
+            data={rows}
+            index="name"
+            category="spend"
+            valueFormatter={(value) => `$${formatNumberWithCommas(value, 2)}`}
+            colors={PROVIDER_COLORS}
+            showLabel
+            startAngle={90}
+            endAngle={-270}
+          />
+          <div className="min-w-0 overflow-x-auto">
+            <UsageBreakdownTable label="Provider" rows={rows} spendDecimals={2} renderName={renderProviderName} />
+          </div>
+        </div>
       )}
-    </Card>
+    </UsagePanel>
   );
-};
-
-export default SpendByProvider;
+}
