@@ -42,6 +42,33 @@
     0 10px 36px -10px var(--glow);
 }
 
+@utility led {
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 9999px;
+  background-color: currentColor;
+  box-shadow: 0 0 6px 1px color-mix(in oklab, currentColor 60%, transparent);
+}
+
+@keyframes row-enter {
+  from {
+    background-color: color-mix(in oklab, var(--grad-from) 22%, transparent);
+  }
+  to {
+    background-color: transparent;
+  }
+}
+
+@utility row-enter {
+  animation: row-enter 2.4s ease-out;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+    box-shadow: inset 2px 0 0 var(--grad-from);
+  }
+}
+
 @keyframes aurora-drift {
   0%,
   100% {

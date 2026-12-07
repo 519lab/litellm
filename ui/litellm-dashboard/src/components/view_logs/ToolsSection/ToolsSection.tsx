@@ -32,7 +32,7 @@ export function ToolsSection({ log }: ToolsSectionProps) {
   const hasMoreTools = tools.length > 2;
 
   return (
-    <div className="bg-white rounded-lg shadow-sm w-full max-w-full overflow-hidden mb-6">
+    <div className="bg-card rounded-lg shadow-sm w-full max-w-full overflow-hidden mb-6">
       <Collapse
         expandIconPosition="start"
         items={[
@@ -40,7 +40,7 @@ export function ToolsSection({ log }: ToolsSectionProps) {
             key: "1",
             label: (
               <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-                <h3 className="text-lg font-medium text-gray-900">Tools</h3>
+                <h3 className="text-lg font-medium text-foreground">Tools</h3>
                 <Text type="secondary" style={{ fontSize: 14 }}>
                   {totalTools} provided, {calledTools} called
                 </Text>

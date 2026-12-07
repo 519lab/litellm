@@ -1,12 +1,18 @@
-import { DateCell, IdCell, MoneyCell, StatusBadge } from "@/components/shared/table_cells";
-import { getSpendString } from "@/utils/dataUtils";
+import { IdCell } from "@/components/shared/table_cells";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Tooltip } from "antd";
-import React from "react";
-import { getProviderLogoAndName } from "../provider_info_helpers";
 import { TableHeaderSortDropdown } from "../common_components/TableHeaderSortDropdown/TableHeaderSortDropdown";
-import { AGENT_CALL_TYPES, MCP_CALL_TYPES } from "./constants";
-import { AgentBadge, AgentIcon, LlmBadge, McpBadge, SparkleIcon, WrenchIcon } from "./TypeBadges";
+import {
+  CostCell,
+  DurationCell,
+  ModelCell,
+  StatusLed,
+  TagsCell,
+  TextCell,
+  TimeCell,
+  TokensCell,
+  TtftCell,
+  TypeCell,
+} from "./logCells";
 import { ReplayButton } from "./ReplayButton";
 
 /** API sort field mapping for /spend/logs/ui endpoint */
@@ -26,16 +32,6 @@ export interface LogsSortProps {
   sortOrder: "asc" | "desc";
   onSortChange: (sortBy: LogsSortField, sortOrder: "asc" | "desc") => void;
 }
-
-// Helper to get the appropriate logo URL
-const getLogoUrl = (row: LogEntry, provider: string) => {
-  // Check if mcp_tool_call_metadata exists and contains mcp_server_logo_url
-  if (row.metadata?.mcp_tool_call_metadata?.mcp_server_logo_url) {
-    return row.metadata.mcp_tool_call_metadata.mcp_server_logo_url;
-  }
-  // Fall back to default provider logo
-  return provider ? getProviderLogoAndName(provider).logo : "";
-};
 
 export type LogEntry = {
   request_id: string;
@@ -105,82 +101,51 @@ const SortableHeader = ({
   </div>
 );
 
+const headerFor = (label: string, field: LogsSortField, sortProps?: LogsSortProps) =>
+  sortProps
+    ? () => (
+        <SortableHeader
+          label={label}
+          field={field}
+          sortBy={sortProps.sortBy}
+          sortOrder={sortProps.sortOrder}
+          onSortChange={sortProps.onSortChange}
+        />
+      )
+    : label;
+
+const textColumn = (id: string, header: string, accessorKey: string, size: number): ColumnDef<LogEntry> => ({
+  header,
+  id,
+  accessorKey,
+  meta: { label: header },
+  size,
+  cell: (info) => <TextCell value={info.getValue()} />,
+});
+
 export const createColumns = (sortProps?: LogsSortProps): ColumnDef<LogEntry>[] => [
   {
-    header: sortProps
-      ? () => (
-          <SortableHeader
-            label="Time"
-            field="startTime"
-            sortBy={sortProps.sortBy}
-            sortOrder={sortProps.sortOrder}
-            onSortChange={sortProps.onSortChange}
-          />
-        )
-      : "Time",
+    header: () => <span className="sr-only">Status</span>,
+    id: "status",
+    accessorKey: "metadata.status",
+    meta: { label: "Status" },
+    size: 44,
+    cell: ({ row }) => <StatusLed row={row.original} />,
+  },
+  {
+    header: headerFor("Time", "startTime", sortProps),
     id: "startTime",
     accessorKey: "startTime",
     meta: { label: "Time" },
     size: 200,
-    cell: (info: any) => <DateCell value={info.getValue()} />,
+    cell: ({ row }) => <TimeCell value={row.original.startTime} />,
   },
   {
     header: "Type",
     id: "type",
     meta: { label: "Type" },
     size: 90,
-    cell: (info: any) => {
-      const row = info.row.original;
-      const sessionCount = row.session_total_count || 1;
-      const isMcp = MCP_CALL_TYPES.includes(row.call_type);
-      const isAgent = AGENT_CALL_TYPES.includes(row.call_type);
-      const sessionLlmCount = row.session_llm_count ?? (isMcp || isAgent ? 0 : sessionCount);
-      const sessionAgentCount = row.session_agent_count ?? (isAgent ? sessionCount : 0);
-      const sessionMcpCount = row.session_mcp_count ?? (isMcp ? sessionCount : 0);
-
-      if (isMcp) return <McpBadge />;
-      if (isAgent && sessionCount <= 1) return <AgentBadge />;
-      if (sessionCount <= 1) return <LlmBadge />;
-
-      // Multi-call session — show total count, plus Agent/MCP indicators when mixed.
-      const sessionTypeBadge = (
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-blue-50 text-blue-700 border border-blue-200 rounded-full text-[11px] font-medium whitespace-nowrap">
-          <SparkleIcon />
-          <span>{sessionCount}</span>
-          {sessionAgentCount > 0 && (
-            <>
-              <span className="text-blue-300">·</span>
-              <AgentIcon size={10} />
-            </>
-          )}
-          {sessionMcpCount > 0 && (
-            <>
-              <span className="text-blue-300">·</span>
-              <WrenchIcon />
-            </>
-          )}
-        </span>
-      );
-
-      const tooltipParts = [
-        sessionLlmCount > 0 && `${sessionLlmCount} LLM`,
-        sessionAgentCount > 0 && `${sessionAgentCount} Agent`,
-        sessionMcpCount > 0 && `${sessionMcpCount} MCP`,
-      ].filter(Boolean);
-      return <Tooltip title={tooltipParts.join(" • ")}>{sessionTypeBadge}</Tooltip>;
-    },
-  },
-  {
-    header: "Status",
-    id: "status",
-    accessorKey: "metadata.status",
-    meta: { label: "Status" },
-    size: 100,
-    cell: (info: any) => {
-      const status = info.getValue() || "Success";
-      const isSuccess = status.toLowerCase() !== "failure";
-      return <StatusBadge tone={isSuccess ? "success" : "error"} label={isSuccess ? "Success" : "Failure"} />;
-    },
+    cell: ({ row }) => <TypeCell row={row.original} />,
   },
   {
     header: "Session ID",
@@ -188,276 +153,76 @@ export const createColumns = (sortProps?: LogsSortProps): ColumnDef<LogEntry>[] 
     accessorKey: "session_id",
     meta: { label: "Session ID" },
     size: 120,
-    cell: (info: any) => <IdCell value={info.getValue()} onClick={info.row.original.onSessionClick} />,
+    cell: ({ row }) => <IdCell value={row.original.session_id} onClick={row.original.onSessionClick} />,
   },
-
   {
     header: "Request ID",
     id: "request_id",
     accessorKey: "request_id",
     meta: { label: "Request ID" },
     size: 300,
-    cell: (info: any) => <IdCell value={info.getValue()} variant="plain" className="max-w-[38ch]" />,
+    cell: ({ row }) => <IdCell value={row.original.request_id} variant="plain" className="max-w-[38ch]" />,
   },
   {
-    header: sortProps
-      ? () => (
-          <SortableHeader
-            label="Cost"
-            field="spend"
-            sortBy={sortProps.sortBy}
-            sortOrder={sortProps.sortOrder}
-            onSortChange={sortProps.onSortChange}
-          />
-        )
-      : "Cost",
+    header: headerFor("Cost", "spend", sortProps),
     id: "spend",
     accessorKey: "spend",
     size: 110,
     meta: { numeric: true, label: "Cost" },
-    cell: (info: any) => {
-      const row = info.row.original;
-      const mcpCount = row.mcp_tool_call_count || 0;
-      const mcpSpend = row.mcp_tool_call_spend || 0;
-      const isMultiCallSession = (row.session_total_count || 1) > 1;
-      const spend = isMultiCallSession && row.session_total_spend != null ? row.session_total_spend : info.getValue();
-
-      return (
-        <div className="flex flex-col items-end">
-          <Tooltip title={spend ? `$${String(spend)}` : undefined}>
-            <span>
-              <MoneyCell value={spend} decimals={6} />
-            </span>
-          </Tooltip>
-          {isMultiCallSession && <span className="text-[10px] text-gray-400">session total</span>}
-          {mcpCount > 0 && mcpSpend > 0 && (
-            <span className="text-[10px] text-amber-600">
-              incl. {getSpendString(mcpSpend)} from {mcpCount} MCP
-            </span>
-          )}
-        </div>
-      );
-    },
+    cell: ({ row }) => <CostCell row={row.original} />,
   },
   {
-    header: sortProps
-      ? () => (
-          <SortableHeader
-            label="Duration (s)"
-            field="request_duration_ms"
-            sortBy={sortProps.sortBy}
-            sortOrder={sortProps.sortOrder}
-            onSortChange={sortProps.onSortChange}
-          />
-        )
-      : "Duration (s)",
+    header: headerFor("Duration (s)", "request_duration_ms", sortProps),
     id: "request_duration_ms",
     accessorKey: "request_duration_ms",
     meta: { numeric: true, label: "Duration (s)" },
-    cell: (info: any) => {
-      const ms = info.getValue();
-      if (ms == null) return <span>-</span>;
-      const seconds = (ms / 1000).toFixed(2);
-      return (
-        <Tooltip title={`${ms}ms`}>
-          <span className="max-w-[15ch] truncate inline-block">{seconds}</span>
-        </Tooltip>
-      );
-    },
+    cell: ({ row }) => <DurationCell ms={row.original.request_duration_ms} />,
   },
   {
-    header: sortProps
-      ? () => (
-          <SortableHeader
-            label="TTFT (s)"
-            field="ttft_ms"
-            sortBy={sortProps.sortBy}
-            sortOrder={sortProps.sortOrder}
-            onSortChange={sortProps.onSortChange}
-          />
-        )
-      : "TTFT (s)",
+    header: headerFor("TTFT (s)", "ttft_ms", sortProps),
     id: "ttft",
     accessorKey: "completionStartTime",
     meta: { numeric: true, label: "TTFT (s)" },
-    cell: (info: any) => {
-      const row = info.row.original;
-      const completionStartTime = info.getValue();
-      if (!completionStartTime) return <span>-</span>;
-      // For non-streaming, completionStartTime == endTime so TTFT is not meaningful
-      if (completionStartTime === row.endTime) return <span>-</span>;
-      const ttftMs = new Date(completionStartTime).getTime() - new Date(row.startTime).getTime();
-      if (ttftMs <= 0) return <span>-</span>;
-      const ttftSeconds = (ttftMs / 1000).toFixed(2);
-      return (
-        <Tooltip title={`${ttftMs}ms`}>
-          <span className="max-w-[15ch] truncate inline-block">{ttftSeconds}</span>
-        </Tooltip>
-      );
-    },
+    cell: ({ row }) => <TtftCell row={row.original} />,
   },
-  {
-    header: "Team Name",
-    id: "team_name",
-    accessorKey: "metadata.user_api_key_team_alias",
-    meta: { label: "Team Name" },
-    size: 150,
-    cell: (info: any) => (
-      <Tooltip title={String(info.getValue() || "-")}>
-        <span className="max-w-[15ch] truncate block">{String(info.getValue() || "-")}</span>
-      </Tooltip>
-    ),
-  },
+  textColumn("team_name", "Team Name", "metadata.user_api_key_team_alias", 150),
   {
     header: "Key Hash",
     id: "key_hash",
     accessorKey: "metadata.user_api_key",
     meta: { label: "Key Hash" },
     size: 110,
-    cell: (info: any) => <IdCell value={info.getValue()} variant="plain" onClick={info.row.original.onKeyHashClick} />,
-  },
-  {
-    header: "Key Alias",
-    id: "key_alias",
-    accessorKey: "metadata.user_api_key_alias",
-    meta: { label: "Key Alias" },
-    size: 150,
-    cell: (info: any) => (
-      <Tooltip title={String(info.getValue() || "-")}>
-        <span className="max-w-[15ch] truncate block">{String(info.getValue() || "-")}</span>
-      </Tooltip>
+    cell: ({ row }) => (
+      <IdCell value={row.original.metadata?.user_api_key} variant="plain" onClick={row.original.onKeyHashClick} />
     ),
   },
+  textColumn("key_alias", "Key Alias", "metadata.user_api_key_alias", 150),
   {
-    header: sortProps
-      ? () => (
-          <SortableHeader
-            label="Model"
-            field="model"
-            sortBy={sortProps.sortBy}
-            sortOrder={sortProps.sortOrder}
-            onSortChange={sortProps.onSortChange}
-          />
-        )
-      : "Model",
+    header: headerFor("Model", "model", sortProps),
     id: "model",
     accessorKey: "model",
     meta: { label: "Model" },
     size: 200,
-    cell: (info: any) => {
-      const row = info.row.original;
-      const provider = row.custom_llm_provider;
-      const modelName = String(info.getValue() || "");
-      return (
-        <div className="flex items-center space-x-2">
-          {provider && (
-            <img
-              src={getLogoUrl(row, provider)}
-              alt=""
-              className="w-4 h-4"
-              onError={(e) => {
-                const target = e.target as HTMLImageElement;
-                target.style.display = "none";
-              }}
-            />
-          )}
-          <Tooltip title={modelName}>
-            <span className="max-w-[15ch] truncate block">{modelName}</span>
-          </Tooltip>
-        </div>
-      );
-    },
+    cell: ({ row }) => <ModelCell row={row.original} />,
   },
   {
-    header: sortProps
-      ? () => (
-          <SortableHeader
-            label="Tokens"
-            field="total_tokens"
-            sortBy={sortProps.sortBy}
-            sortOrder={sortProps.sortOrder}
-            onSortChange={sortProps.onSortChange}
-          />
-        )
-      : "Tokens",
+    header: headerFor("Tokens", "total_tokens", sortProps),
     id: "total_tokens",
     accessorKey: "total_tokens",
     size: 140,
     meta: { numeric: true, label: "Tokens" },
-    cell: (info: any) => {
-      const row = info.row.original;
-      return (
-        <span className="text-sm">
-          {String(row.total_tokens || "0")}
-          <span className="text-gray-400 text-xs ml-1">
-            ({String(row.prompt_tokens || "0")}+{String(row.completion_tokens || "0")})
-          </span>
-        </span>
-      );
-    },
+    cell: ({ row }) => <TokensCell row={row.original} />,
   },
-  {
-    header: "Internal User",
-    id: "user",
-    accessorKey: "user",
-    meta: { label: "Internal User" },
-    size: 150,
-    cell: (info: any) => (
-      <Tooltip title={String(info.getValue() || "-")}>
-        <span className="max-w-[15ch] truncate block">{String(info.getValue() || "-")}</span>
-      </Tooltip>
-    ),
-  },
-  {
-    header: "End User",
-    id: "end_user",
-    accessorKey: "end_user",
-    meta: { label: "End User" },
-    size: 140,
-    cell: (info: any) => (
-      <Tooltip title={String(info.getValue() || "-")}>
-        <span className="max-w-[15ch] truncate block">{String(info.getValue() || "-")}</span>
-      </Tooltip>
-    ),
-  },
-
+  textColumn("user", "Internal User", "user", 150),
+  textColumn("end_user", "End User", "end_user", 140),
   {
     header: "Tags",
     id: "request_tags",
     accessorKey: "request_tags",
     meta: { label: "Tags" },
     size: 150,
-    cell: (info: any) => {
-      const tags = info.getValue();
-      if (!tags || Object.keys(tags).length === 0) return "-";
-
-      const tagEntries = Object.entries(tags);
-      const firstTag = tagEntries[0];
-      const remainingTags = tagEntries.slice(1);
-
-      return (
-        <div className="flex flex-wrap gap-1">
-          <Tooltip
-            title={
-              <div className="flex flex-col gap-1">
-                {tagEntries.map(([key, value]) => (
-                  <span key={key}>
-                    {key}: {String(value)}
-                  </span>
-                ))}
-              </div>
-            }
-          >
-            <span className="px-2 py-1 bg-gray-100 rounded-full text-xs">
-              {firstTag[0]}: {String(firstTag[1])}
-              {remainingTags.length > 0 && ` +${remainingTags.length}`}
-            </span>
-          </Tooltip>
-        </div>
-      );
-    },
+    cell: ({ row }) => <TagsCell tags={row.original.request_tags} />,
   },
-
   {
     id: "replay",
     header: "",
@@ -466,116 +231,6 @@ export const createColumns = (sortProps?: LogsSortProps): ColumnDef<LogEntry>[] 
     cell: ({ row }) => <ReplayButton row={row.original} />,
   },
 ];
-
-/** Default columns without sort (for backward compatibility) */
-export const columns = createColumns();
-
-const formatMessage = (message: any): string => {
-  if (!message) return "N/A";
-  if (typeof message === "string") return message;
-  if (typeof message === "object") {
-    // Handle the {text, type} object specifically
-    if (message.text) return message.text;
-    if (message.content) return message.content;
-    return JSON.stringify(message);
-  }
-  return String(message);
-};
-
-// Add this new component for displaying request/response with copy buttons
-export const RequestResponsePanel = ({ request, response }: { request: any; response: any }) => {
-  const requestStr = typeof request === "object" ? JSON.stringify(request, null, 2) : String(request || "{}");
-  const responseStr = typeof response === "object" ? JSON.stringify(response, null, 2) : String(response || "{}");
-
-  const copyToClipboard = async (text: string) => {
-    try {
-      await navigator.clipboard.writeText(text);
-    } catch (err) {
-      console.error("Failed to copy text: ", err);
-    }
-  };
-
-  return (
-    <div className="grid grid-cols-2 gap-4 mt-4">
-      <div className="rounded-lg border border-gray-200 bg-gray-50">
-        <div className="flex justify-between items-center p-3 border-b border-gray-200">
-          <h3 className="text-sm font-medium">Request</h3>
-          <button
-            onClick={() => copyToClipboard(requestStr)}
-            className="p-1 hover:bg-gray-200 rounded-sm"
-            title="Copy request"
-          >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
-              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
-            </svg>
-          </button>
-        </div>
-        <pre className="p-4 overflow-auto text-xs font-mono h-64 whitespace-pre-wrap wrap-break-word">{requestStr}</pre>
-      </div>
-
-      <div className="rounded-lg border border-gray-200 bg-gray-50">
-        <div className="flex justify-between items-center p-3 border-b border-gray-200">
-          <h3 className="text-sm font-medium">Response</h3>
-          <button
-            onClick={() => copyToClipboard(responseStr)}
-            className="p-1 hover:bg-gray-200 rounded-sm"
-            title="Copy response"
-          >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
-              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
-            </svg>
-          </button>
-        </div>
-        <pre className="p-4 overflow-auto text-xs font-mono h-64 whitespace-pre-wrap wrap-break-word">
-          {responseStr}
-        </pre>
-      </div>
-    </div>
-  );
-};
-
-// New component for collapsible JSON display
-const CollapsibleJsonCell = ({ jsonData }: { jsonData: any }) => {
-  const [isExpanded, setIsExpanded] = React.useState(false);
-  const jsonString = JSON.stringify(jsonData, null, 2);
-
-  if (!jsonData || Object.keys(jsonData).length === 0) {
-    return <span>-</span>;
-  }
-
-  return (
-    <div>
-      <button onClick={() => setIsExpanded(!isExpanded)} className="text-blue-500 hover:text-blue-700 text-xs">
-        {isExpanded ? "Hide JSON" : "Show JSON"} ({Object.keys(jsonData).length} fields)
-      </button>
-      {isExpanded && (
-        <pre className="mt-2 p-2 bg-gray-50 border rounded-sm text-xs overflow-auto max-h-60">{jsonString}</pre>
-      )}
-    </div>
-  );
-};
 
 export type AuditLogEntry = {
   id: string;
