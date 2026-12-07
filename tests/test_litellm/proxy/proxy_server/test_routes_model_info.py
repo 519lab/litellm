@@ -356,3 +356,13 @@ def test_v2_model_info_direct_access_keeps_only_directly_usable_deployments(clie
     body = response.json()
     assert [m["model_name"] for m in body["data"]] == ["claude-0", "claude-1", "claude-2"]
     assert body["provider_counts"] == {"anthropic": 3}
+
+
+def test_v2_model_info_labels_each_row_with_the_provider_its_count_uses(client, auth_as, mixed_provider_router):
+    with auth_as():
+        response = client.get("/v2/model/info")
+
+    body = response.json()
+    labels = [m["provider"] for m in body["data"]]
+    assert labels == ["anthropic"] * 3 + ["openai"] * 3
+    assert {p: labels.count(p) for p in set(labels)} == body["provider_counts"]

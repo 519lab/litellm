@@ -43,7 +43,7 @@ class ModelInfoFilter:
 
 @dataclass(frozen=True, slots=True)
 class FilteredModels(Generic[Deployment]):
-    models: tuple[Deployment, ...]
+    matches: tuple[tuple[Deployment, str], ...]
     provider_counts: Mapping[str, int]
 
 
@@ -85,8 +85,10 @@ def apply_model_info_filters(
     in_group = tuple(d for d in deployments if _in_scope(d, model_filter))
     with_provider = tuple((d, deployment_provider(d)) for d in in_group)
     return FilteredModels(
-        models=tuple(
-            d for d, provider in with_provider if model_filter.provider is None or provider == model_filter.provider
+        matches=tuple(
+            (d, provider)
+            for d, provider in with_provider
+            if model_filter.provider is None or provider == model_filter.provider
         ),
         provider_counts=dict(Counter(provider for _, provider in with_provider)),
     )

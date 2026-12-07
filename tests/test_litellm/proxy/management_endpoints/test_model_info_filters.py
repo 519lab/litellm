@@ -41,21 +41,21 @@ def test_provider_is_unknown_when_nothing_identifies_it_or_the_row_is_malformed(
 def test_no_filter_keeps_every_row_in_order_and_counts_each_provider():
     result = apply_model_info_filters([CLAUDE, GPT, CUSTOM, AGENT], ModelInfoFilter())
 
-    assert result.models == (CLAUDE, GPT, CUSTOM, AGENT)
+    assert result.matches == ((CLAUDE, "anthropic"), (GPT, "openai"), (CUSTOM, "hosted_vllm"), (AGENT, "a2a"))
     assert result.provider_counts == {"anthropic": 1, "openai": 1, "hosted_vllm": 1, "a2a": 1}
 
 
 def test_provider_filter_narrows_the_rows_but_not_the_counts_so_every_chip_keeps_its_number():
     result = apply_model_info_filters([CLAUDE, GPT, CUSTOM], ModelInfoFilter(provider="openai"))
 
-    assert result.models == (GPT,)
+    assert result.matches == ((GPT, "openai"),)
     assert result.provider_counts == {"anthropic": 1, "openai": 1, "hosted_vllm": 1}
 
 
 def test_access_group_filter_narrows_both_the_rows_and_the_counts():
     result = apply_model_info_filters([CLAUDE, GPT, CUSTOM, AGENT], ModelInfoFilter(access_group="big"))
 
-    assert result.models == (GPT,)
+    assert result.matches == ((GPT, "openai"),)
     assert result.provider_counts == {"openai": 1}
 
 
@@ -63,8 +63,8 @@ def test_filters_combine():
     both = apply_model_info_filters([CLAUDE, GPT], ModelInfoFilter(provider="anthropic", access_group="fast"))
     none = apply_model_info_filters([CLAUDE, GPT], ModelInfoFilter(provider="anthropic", access_group="big"))
 
-    assert both.models == (CLAUDE,)
-    assert none.models == ()
+    assert both.matches == ((CLAUDE, "anthropic"),)
+    assert none.matches == ()
     assert none.provider_counts == {"openai": 1}
 
 
@@ -75,5 +75,5 @@ def test_direct_access_filter_keeps_only_rows_marked_directly_accessible_and_cou
 
     result = apply_model_info_filters([direct, team_only, unmarked], ModelInfoFilter(direct_access_only=True))
 
-    assert result.models == (direct,)
+    assert result.matches == ((direct, "anthropic"),)
     assert result.provider_counts == {"anthropic": 1}

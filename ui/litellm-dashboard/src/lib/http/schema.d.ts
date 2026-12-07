@@ -18935,7 +18935,8 @@ export interface paths {
          *             include_team_models=true, which is what marks a deployment's direct access.
          *
          *     The response's `provider_counts` maps each provider to its number of deployments
-         *     after every filter except `provider`, so a client can label provider filters.
+         *     after every filter except `provider`, so a client can label provider filters, and
+         *     each row's `provider` is the one it is counted under.
          *
          *     Example request:
          *     ```
@@ -18949,6 +18950,7 @@ export interface paths {
          *         "data": [
          *             {
          *                 "model_name": "gpt-4",
+         *                 "provider": "openai",
          *                 "litellm_params": {"model": "openai/gpt-4.1"},
          *                 "model_info": {
          *                     "id": "abc123",

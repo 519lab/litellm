@@ -12050,7 +12050,8 @@ async def model_info_v2(
             include_team_models=true, which is what marks a deployment's direct access.
 
     The response's `provider_counts` maps each provider to its number of deployments
-    after every filter except `provider`, so a client can label provider filters.
+    after every filter except `provider`, so a client can label provider filters, and
+    each row's `provider` is the one it is counted under.
 
     Example request:
     ```
@@ -12064,6 +12065,7 @@ async def model_info_v2(
         "data": [
             {
                 "model_name": "gpt-4",
+                "provider": "openai",
                 "litellm_params": {"model": "openai/gpt-4.1"},
                 "model_info": {
                     "id": "abc123",
@@ -12206,7 +12208,7 @@ async def model_info_v2(
     )
 
     # Translate `model_name` to the public name for team-scoped rows.
-    all_models = [_translate_model_name_for_response(m) for m in filtered.models]
+    all_models = [{**_translate_model_name_for_response(m), "provider": provider} for m, provider in filtered.matches]
 
     return {
         **_paginate_models_response(
