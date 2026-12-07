@@ -56,7 +56,7 @@ test.describe("Internal Viewer", () => {
     await navigateToPage(page, Page.ApiKeys);
 
     // Create button is gated on rolesWithWriteAccess (Internal Viewer is not in it)
-    await expect(page.getByRole("button", { name: /Create New Key/i })).toHaveCount(0);
+    await expect(page.getByTestId("create-key-button")).toHaveCount(0);
 
     // Open the viewer's own key info page
     const keyRow = page.locator("tr", { hasText: E2E_VIEWER_KEY_ALIAS });

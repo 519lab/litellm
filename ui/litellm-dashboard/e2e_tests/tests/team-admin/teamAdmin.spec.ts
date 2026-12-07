@@ -86,7 +86,7 @@ test.describe("Team Admin", () => {
     await navigateToPage(page, Page.ApiKeys);
     await dismissFeedbackPopup(page);
 
-    await page.getByRole("button", { name: /Create New Key/i }).click();
+    await page.getByTestId("create-key-button").click();
     await expect(page.getByText("Key Ownership")).toBeVisible({ timeout: 10_000 });
 
     const keyName = `e2e-team-admin-key-${Date.now()}`;

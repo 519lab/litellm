@@ -1958,22 +1958,6 @@
       "count": 1
     }
   },
-  "src/components/organisms/create_key_button.test.tsx": {
-    "@typescript-eslint/no-require-imports": {
-      "count": 2
-    },
-    "react/display-name": {
-      "count": 8
-    }
-  },
-  "src/components/organisms/create_key_button.tsx": {
-    "no-restricted-imports": {
-      "count": 1
-    },
-    "react-hooks/set-state-in-effect": {
-      "count": 4
-    }
-  },
   "src/components/organization/organization_view.tsx": {
     "no-restricted-imports": {
       "count": 1
@@ -2137,18 +2121,7 @@
       "count": 1
     }
   },
-  "src/components/templates/key_info_view.test.tsx": {
-    "unused-imports/no-unused-imports": {
-      "count": 2
-    }
-  },
   "src/components/templates/key_info_view.tsx": {
-    "no-nested-ternary": {
-      "count": 1
-    },
-    "no-restricted-imports": {
-      "count": 1
-    },
     "react-hooks/set-state-in-effect": {
       "count": 1
     }
