@@ -1,4 +1,4 @@
-import { Button, Select, SelectItem, TabPanel, Text, Title } from "@tremor/react";
+import { Button, Select, SelectItem } from "@tremor/react";
 import { InputNumber } from "antd";
 import React from "react";
 
@@ -64,10 +64,10 @@ const ModelRetrySettingsTab = ({
   };
 
   return (
-    <TabPanel>
+    <div>
       <div className="flex items-center gap-4 mb-6">
         <div className="flex items-center">
-          <Text>Retry Policy Scope:</Text>
+          <span className="text-sm text-muted-foreground">Retry Policy Scope:</span>
           <Select
             className="ml-2 w-48"
             value={isGlobalScope ? "global" : selectedModelGroup || availableModelGroups[0]}
@@ -85,13 +85,17 @@ const ModelRetrySettingsTab = ({
 
       {isGlobalScope ? (
         <>
-          <Title>Global Retry Policy</Title>
-          <Text className="mb-6">Default retry settings applied to all model groups unless overridden</Text>
+          <h3 className="font-display text-lg font-semibold">Global Retry Policy</h3>
+          <p className="mb-6 text-sm text-muted-foreground">
+            Default retry settings applied to all model groups unless overridden
+          </p>
         </>
       ) : (
         <>
-          <Title>Retry Policy for {selectedModelGroup}</Title>
-          <Text className="mb-6">Model-specific retry settings. Falls back to global defaults if not set.</Text>
+          <h3 className="font-display text-lg font-semibold">Retry Policy for {selectedModelGroup}</h3>
+          <p className="mb-6 text-sm text-muted-foreground">
+            Model-specific retry settings. Falls back to global defaults if not set.
+          </p>
         </>
       )}
       <table>
@@ -104,8 +108,8 @@ const ModelRetrySettingsTab = ({
             return (
               <tr key={idx} className="flex justify-between items-center mt-2">
                 <td>
-                  <Text>{exceptionType}</Text>
-                  {!isGlobalScope && <Text className="text-xs text-gray-500 ml-2">(Global: {inheritedValue})</Text>}
+                  <p className="text-sm">{exceptionType}</p>
+                  {!isGlobalScope && <p className="ml-2 text-xs text-muted-foreground">(Global: {inheritedValue})</p>}
                 </td>
                 <td className="flex items-center gap-2">
                   <InputNumber
@@ -132,7 +136,7 @@ const ModelRetrySettingsTab = ({
       <Button className="mt-6 mr-8" onClick={handleSaveRetrySettings} loading={isSaving} disabled={isSaving}>
         Save
       </Button>
-    </TabPanel>
+    </div>
   );
 };
 
