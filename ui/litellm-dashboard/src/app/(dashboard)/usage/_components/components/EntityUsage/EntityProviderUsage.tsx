@@ -5,13 +5,20 @@ import { UsageBreakdownTable } from "../UsageBreakdownTable";
 import { UsagePanel } from "../UsagePanel";
 import type { NamedRow } from "./entityBreakdowns";
 
-const PROVIDER_COLORS = [
+export const PROVIDER_COLORS = [
   "var(--chart-1)",
   "var(--chart-2)",
   "var(--chart-3)",
   "var(--chart-4)",
   "var(--chart-5)",
 ] as const;
+
+export const renderProviderName = (row: { name: string }) => (
+  <span className="flex items-center gap-2">
+    {row.name && <ProviderLogo provider={row.name} />}
+    {row.name}
+  </span>
+);
 
 export function EntityProviderUsage({ rows }: { rows: readonly NamedRow[] }) {
   return (
@@ -28,17 +35,7 @@ export function EntityProviderUsage({ rows }: { rows: readonly NamedRow[] }) {
           startAngle={90}
           endAngle={-270}
         />
-        <UsageBreakdownTable
-          label="Provider"
-          rows={rows}
-          spendDecimals={2}
-          renderName={(row) => (
-            <span className="flex items-center gap-2">
-              <ProviderLogo provider={row.name} />
-              {row.name}
-            </span>
-          )}
-        />
+        <UsageBreakdownTable label="Provider" rows={rows} spendDecimals={2} renderName={renderProviderName} />
       </div>
     </UsagePanel>
   );
