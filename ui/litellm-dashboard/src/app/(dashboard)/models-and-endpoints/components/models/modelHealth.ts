@@ -34,6 +34,7 @@ export type TestOutcome =
   | { readonly kind: "failed"; readonly message: string };
 
 const healthResponseSchema = z.object({
+  healthy_count: z.number().catch(0),
   unhealthy_count: z.number().catch(0),
   unhealthy_endpoints: z.array(z.object({ error: z.unknown().optional() }).passthrough()).catch([]),
 });
@@ -49,7 +50,7 @@ const firstLine = (error: unknown): string => {
 export const toTestOutcome = (response: unknown, ms: number): TestOutcome => {
   const parsed = healthResponseSchema.safeParse(response);
   if (!parsed.success) return { kind: "failed", message: "Unexpected health check response" };
-  if (parsed.data.unhealthy_count > 0) {
+  if (parsed.data.unhealthy_count > 0 || parsed.data.healthy_count === 0) {
     return { kind: "failed", message: firstLine(parsed.data.unhealthy_endpoints[0]?.error) };
   }
   return { kind: "passed", ms };

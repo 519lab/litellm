@@ -63,6 +63,13 @@ describe("toTestOutcome", () => {
     });
   });
 
+  it("does not pass a check that found no endpoint to test", () => {
+    expect(toTestOutcome({ healthy_count: 0, unhealthy_count: 0, unhealthy_endpoints: [] }, 5)).toEqual({
+      kind: "failed",
+      message: "Health check failed",
+    });
+  });
+
   it("fails on a response it cannot read", () => {
     expect(toTestOutcome("nope", 10)).toEqual({ kind: "failed", message: "Unexpected health check response" });
   });
@@ -90,7 +97,7 @@ describe("testOutcomeFromError", () => {
     });
     expect(testOutcomeFromError(new Error(JSON.stringify({ unhealthy_count: 0 })))).toEqual({
       kind: "failed",
-      message: '{"unhealthy_count":0}',
+      message: "Health check failed",
     });
     expect(testOutcomeFromError("weird")).toEqual({ kind: "failed", message: "Health check failed" });
   });

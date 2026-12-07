@@ -15,6 +15,7 @@ import { getModelColumns, MODEL_TABLE_HIDDEN_COLUMNS } from "./models/modelColum
 import { ModelFilterDrawer, MODEL_FILTER_LABELS } from "./models/ModelFilterDrawer";
 import { modelHealth } from "./models/modelHealth";
 import { toModelRows } from "./models/modelRow";
+import { ModelRowStatusContext, type ModelRowStatus } from "./models/modelRowStatus";
 import { ModelScopeBar } from "./models/ModelScopeBar";
 import { ProviderChips } from "./models/ProviderChips";
 import { useModelActions } from "./models/useModelActions";
@@ -52,24 +53,32 @@ const AllModelsTab = ({
     query.filters,
   );
   const showHealth = Boolean(accessToken) && isAdminRole(userRole ?? "");
-  const { data: health, dataUpdatedAt } = useLatestHealth(showHealth);
+  const { data: health, dataUpdatedAt, isError: healthFailed } = useLatestHealth(showHealth);
 
   const rows = useMemo(() => toModelRows(data?.data ?? []), [data]);
-  const columns = useMemo(() => {
-    const now = dataUpdatedAt;
-    return getModelColumns({
-      permissions: { isAdmin: isProxyAdminRole(userRole ?? ""), userId: userId ?? null },
-      healthFor: showHealth ? (row) => modelHealth(health, row, now) : null,
-      now,
-      outcomes: actions.outcomes,
-      pausingId: actions.pausingId,
-      onSelectModel: setSelectedModelId,
-      onSelectTeam: setSelectedTeamId,
-      onTest: (row) => void actions.test(row),
-      onTogglePause: (row, blocked) => void actions.togglePause(row, blocked),
-      onDelete: actions.setDeleteTarget,
-    });
-  }, [userRole, userId, showHealth, health, dataUpdatedAt, actions, setSelectedModelId, setSelectedTeamId]);
+  const isAdmin = isProxyAdminRole(userRole ?? "");
+  const { test, togglePause, setDeleteTarget, outcomes, pausingId } = actions;
+  const columns = useMemo(
+    () =>
+      getModelColumns({
+        permissions: { isAdmin, userId: userId ?? null },
+        onSelectModel: setSelectedModelId,
+        onSelectTeam: setSelectedTeamId,
+        onTest: (row) => void test(row),
+        onTogglePause: (row, blocked) => void togglePause(row, blocked),
+        onDelete: setDeleteTarget,
+      }),
+    [isAdmin, userId, setSelectedModelId, setSelectedTeamId, test, togglePause, setDeleteTarget],
+  );
+  const rowStatus = useMemo<ModelRowStatus>(
+    () => ({
+      healthFor: showHealth && !healthFailed ? (row) => modelHealth(health, row, dataUpdatedAt) : null,
+      now: dataUpdatedAt,
+      outcomes,
+      pausingId,
+    }),
+    [showHealth, healthFailed, health, dataUpdatedAt, outcomes, pausingId],
+  );
 
   const target = actions.deleteTarget;
 
@@ -83,64 +92,66 @@ const AllModelsTab = ({
         onViewChange={state.setView}
       />
       <ProviderChips counts={data?.provider_counts ?? {}} selected={state.provider} onSelect={state.setProvider} />
-      <DataTable
-        data={rows}
-        columns={columns}
-        getRowId={(row) => row.id}
-        defaultColumnVisibility={MODEL_TABLE_HIDDEN_COLUMNS}
-        sortingMode="server"
-        sorting={state.sorting}
-        onSortingChange={state.onSortingChange}
-        paginationMode="server"
-        pagination={pagination}
-        onPaginationChange={state.setPagination}
-        rowCount={data?.total_count ?? 0}
-        filterMode="server"
-        columnFilters={state.columnFilters}
-        onColumnFiltersChange={state.onColumnFiltersChange}
-        enableColumnResizing
-        columnResizeMode="onChange"
-        isLoading={isPending}
-        loadingMessage="Loading models..."
-        noDataMessage="No models match these filters"
-        onRowClick={(row) => setSelectedModelId(row.id)}
-        size="compact"
-        toolbar={(table) => (
-          <>
-            <DataTableToolbar
-              table={table}
-              searchValue={state.searchInput}
-              onSearchChange={state.setSearch}
-              searchPlaceholder="Search model names…"
-              onRefresh={() => void refetch()}
-              isRefreshing={isFetching}
-              onOpenFilters={() => setFiltersOpen(true)}
-              filterLabels={MODEL_FILTER_LABELS}
-            >
-              <Button variant="ghost" size="sm" onClick={state.reset}>
-                <RotateCcw />
-                Reset
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label="Model settings"
-                title="Model Settings"
-                onClick={() => setSettingsOpen(true)}
+      <ModelRowStatusContext.Provider value={rowStatus}>
+        <DataTable
+          data={rows}
+          columns={columns}
+          getRowId={(row) => row.id}
+          defaultColumnVisibility={MODEL_TABLE_HIDDEN_COLUMNS}
+          sortingMode="server"
+          sorting={state.sorting}
+          onSortingChange={state.onSortingChange}
+          paginationMode="server"
+          pagination={pagination}
+          onPaginationChange={state.setPagination}
+          rowCount={data?.total_count ?? 0}
+          filterMode="server"
+          columnFilters={state.columnFilters}
+          onColumnFiltersChange={state.onColumnFiltersChange}
+          enableColumnResizing
+          columnResizeMode="onChange"
+          isLoading={isPending}
+          loadingMessage="Loading models..."
+          noDataMessage="No models match these filters"
+          onRowClick={(row) => setSelectedModelId(row.id)}
+          size="compact"
+          toolbar={(table) => (
+            <>
+              <DataTableToolbar
+                table={table}
+                searchValue={state.searchInput}
+                onSearchChange={state.setSearch}
+                searchPlaceholder="Search model names…"
+                onRefresh={() => void refetch()}
+                isRefreshing={isFetching}
+                onOpenFilters={() => setFiltersOpen(true)}
+                filterLabels={MODEL_FILTER_LABELS}
               >
-                <Settings />
-              </Button>
-            </DataTableToolbar>
-            <ModelFilterDrawer
-              table={table}
-              open={filtersOpen}
-              onOpenChange={setFiltersOpen}
-              modelGroups={availableModelGroups}
-              accessGroups={availableModelAccessGroups}
-            />
-          </>
-        )}
-      />
+                <Button variant="ghost" size="sm" onClick={state.reset}>
+                  <RotateCcw />
+                  Reset
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label="Model settings"
+                  title="Model Settings"
+                  onClick={() => setSettingsOpen(true)}
+                >
+                  <Settings />
+                </Button>
+              </DataTableToolbar>
+              <ModelFilterDrawer
+                table={table}
+                open={filtersOpen}
+                onOpenChange={setFiltersOpen}
+                modelGroups={availableModelGroups}
+                accessGroups={availableModelAccessGroups}
+              />
+            </>
+          )}
+        />
+      </ModelRowStatusContext.Provider>
       <DeleteResourceModal
         isOpen={target !== null}
         title="Delete Model"

@@ -3,26 +3,14 @@
 import { DataTableSortHeader } from "@/components/shared/DataTable";
 import { DateCell, IdCell } from "@/components/shared/table_cells";
 import type { ColumnDef, VisibilityState } from "@tanstack/react-table";
-import {
-  AccessGroupsCell,
-  ContextCell,
-  CreatedCell,
-  LimitsCell,
-  ModelNameCell,
-  PriceCell,
-  SourceCell,
-} from "./modelCells";
-import { ModelActionsCell, type ModelActionHandlers, type ModelActionPermissions } from "./ModelActionsCell";
-import type { ModelHealth, TestOutcome } from "./modelHealth";
+import { AccessGroupsCell, ContextCell, CreatedCell, LimitsCell, PriceCell, SourceCell } from "./modelCells";
+import type { ModelActionHandlers, ModelActionPermissions } from "./ModelActionsCell";
 import type { ModelRow } from "./modelRow";
 import { SORTABLE_COLUMNS } from "./modelQuery";
+import { ModelActionsWithStatus, ModelNameWithStatus } from "./modelRowStatus";
 
 export interface ModelColumnContext extends ModelActionHandlers {
   readonly permissions: ModelActionPermissions;
-  readonly healthFor: ((row: ModelRow) => ModelHealth) | null;
-  readonly now: number;
-  readonly outcomes: Readonly<Record<string, TestOutcome>>;
-  readonly pausingId: string | null;
   readonly onSelectModel: (id: string) => void;
   readonly onSelectTeam: (id: string) => void;
 }
@@ -40,14 +28,13 @@ const header = (id: string, title: string): ColumnDef<ModelRow>["header"] =>
 export const getModelColumns = (context: ModelColumnContext): ColumnDef<ModelRow>[] => [
   {
     id: "model",
+    accessorFn: (row) => row.modelName,
     meta: { title: "Model", skeleton: "twoLine" },
     header: header("model", "Model"),
     enableSorting: true,
     size: 300,
     minSize: 200,
-    cell: ({ row }) => (
-      <ModelNameCell row={row.original} health={context.healthFor?.(row.original) ?? null} now={context.now} />
-    ),
+    cell: ({ row }) => <ModelNameWithStatus row={row.original} />,
   },
   {
     id: "id",
@@ -63,6 +50,7 @@ export const getModelColumns = (context: ModelColumnContext): ColumnDef<ModelRow
   },
   {
     id: "input_cost",
+    accessorFn: (row) => row.inputPer1M,
     meta: { title: "Input /1M", numeric: true },
     header: header("input_cost", "Input /1M"),
     enableSorting: true,
@@ -118,6 +106,7 @@ export const getModelColumns = (context: ModelColumnContext): ColumnDef<ModelRow
   },
   {
     id: "source",
+    accessorFn: (row) => row.isDbModel,
     meta: { title: "Source", skeleton: "twoLine" },
     header: header("source", "Source"),
     enableSorting: true,
@@ -126,6 +115,7 @@ export const getModelColumns = (context: ModelColumnContext): ColumnDef<ModelRow
   },
   {
     id: "created",
+    accessorFn: (row) => row.createdAt,
     meta: { title: "Created", skeleton: "twoLine" },
     header: header("created", "Created"),
     enableSorting: true,
@@ -134,6 +124,7 @@ export const getModelColumns = (context: ModelColumnContext): ColumnDef<ModelRow
   },
   {
     id: "updated_at",
+    accessorFn: (row) => row.updatedAt,
     meta: { title: "Updated" },
     header: header("updated_at", "Updated"),
     enableSorting: true,
@@ -149,11 +140,9 @@ export const getModelColumns = (context: ModelColumnContext): ColumnDef<ModelRow
     enableResizing: false,
     size: 170,
     cell: ({ row }) => (
-      <ModelActionsCell
+      <ModelActionsWithStatus
         row={row.original}
         permissions={context.permissions}
-        outcome={context.outcomes[row.original.id]}
-        pausing={context.pausingId === row.original.id}
         onTest={context.onTest}
         onTogglePause={context.onTogglePause}
         onDelete={context.onDelete}

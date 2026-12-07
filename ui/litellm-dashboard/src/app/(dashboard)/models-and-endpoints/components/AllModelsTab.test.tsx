@@ -22,7 +22,8 @@ vi.mock("@/components/model_dashboard/ModelSettingsModal/ModelSettingsModal", ()
 const mockInvalidate = vi.fn().mockResolvedValue(undefined);
 vi.mock("@tanstack/react-query", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@tanstack/react-query")>();
-  return { ...actual, useQueryClient: () => ({ invalidateQueries: mockInvalidate }) };
+  const client = { invalidateQueries: (...args: unknown[]) => mockInvalidate(...args) };
+  return { ...actual, useQueryClient: () => client };
 });
 
 const mockUseModelsInfo = vi.fn();
@@ -158,6 +159,17 @@ describe("AllModelsTab", () => {
     await waitFor(() => expect(lastPage()).toBe(1));
   });
 
+  it("sorts on the server from the column headers", async () => {
+    renderWithProviders(<AllModelsTab {...props} />);
+
+    fireEvent.click(screen.getByTestId("sort-header-model"));
+    await waitFor(() => expect(mockUseModelsInfo.mock.calls.at(-1)?.slice(5, 7)).toEqual(["model_name", "asc"]));
+
+    fireEvent.click(screen.getByTestId("sort-header-input_cost"));
+    await waitFor(() => expect(mockUseModelsInfo.mock.calls.at(-1)?.slice(5, 7)).toEqual(["costs", "desc"]));
+    expect(screen.queryByTestId("sort-header-limits")).toBeNull();
+  });
+
   it("shows each model's stored health to admins, matched by id and then by model name", () => {
     renderWithProviders(<AllModelsTab {...props} />);
 
@@ -187,6 +199,24 @@ describe("AllModelsTab", () => {
     await waitFor(() => expect(within(rowFor("claude-haiku")).getByText("bad key")).toBeInTheDocument());
     expect(mockHealthCheck).toHaveBeenCalledWith("access", "db-1");
     expect(mockInvalidate).toHaveBeenCalledWith({ queryKey: ["get", "/health/latest"] });
+  });
+
+  it("keeps the rows mounted when a test result arrives", async () => {
+    mockHealthCheck.mockResolvedValue({ healthy_count: 1, unhealthy_count: 0, unhealthy_endpoints: [] });
+    renderWithProviders(<AllModelsTab {...props} />);
+    const nameBefore = within(rowFor("claude-haiku")).getByText("claude-haiku");
+
+    fireEvent.click(within(rowFor("claude-haiku")).getByRole("button", { name: "Test" }));
+
+    await waitFor(() => expect(within(rowFor("claude-haiku")).getByText(/^OK · \d+ms$/)).toBeInTheDocument());
+    expect(within(rowFor("claude-haiku")).getByText("claude-haiku")).toBe(nameBefore);
+  });
+
+  it("shows no health lights when stored health cannot be read", () => {
+    mockUseLatestHealth.mockReturnValue({ data: undefined, dataUpdatedAt: 0, isError: true });
+    renderWithProviders(<AllModelsTab {...props} />);
+
+    expect(document.querySelector("[data-health]")).toBeNull();
   });
 
   it("deletes a database model after confirmation and refreshes the list", async () => {
