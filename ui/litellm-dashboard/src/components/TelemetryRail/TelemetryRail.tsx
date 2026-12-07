@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { Meter, MeterIndicator, MeterTrack, meterTone } from "@/components/ui/meter";
 import { cn } from "@/lib/cva.config";
-import { Sparkline } from "./Sparkline";
+import { Sparkline } from "@/components/ui/sparkline";
 import {
   type HealthSummary,
   errorTone,
