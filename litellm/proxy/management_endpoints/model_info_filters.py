@@ -24,6 +24,7 @@ class _DeploymentInfo(BaseModel):
 
     litellm_provider: str | None = None
     access_groups: tuple[str, ...] | None = None
+    direct_access: bool | None = None
 
 
 class _DeploymentFacets(BaseModel):
@@ -37,6 +38,7 @@ class _DeploymentFacets(BaseModel):
 class ModelInfoFilter:
     provider: str | None = None
     access_group: str | None = None
+    direct_access_only: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -69,17 +71,18 @@ def deployment_provider(deployment: Mapping[str, object]) -> str:
     return from_name or facets.model_info.litellm_provider or UNKNOWN_PROVIDER
 
 
-def _in_access_group(deployment: Mapping[str, object], access_group: str | None) -> bool:
-    if access_group is None:
-        return True
-    return access_group in (_facets(deployment).model_info.access_groups or ())
+def _in_scope(deployment: Mapping[str, object], model_filter: ModelInfoFilter) -> bool:
+    info = _facets(deployment).model_info
+    if model_filter.direct_access_only and info.direct_access is not True:
+        return False
+    return model_filter.access_group is None or model_filter.access_group in (info.access_groups or ())
 
 
 def apply_model_info_filters(
     deployments: Sequence[Deployment],
     model_filter: ModelInfoFilter,
 ) -> FilteredModels[Deployment]:
-    in_group = tuple(d for d in deployments if _in_access_group(d, model_filter.access_group))
+    in_group = tuple(d for d in deployments if _in_scope(d, model_filter))
     with_provider = tuple((d, deployment_provider(d)) for d in in_group)
     return FilteredModels(
         models=tuple(

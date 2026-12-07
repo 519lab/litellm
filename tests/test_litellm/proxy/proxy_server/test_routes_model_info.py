@@ -305,7 +305,7 @@ def mixed_provider_router(monkeypatch, mock_prisma):
         {
             "model_name": f"{name}-{i}",
             "litellm_params": {"model": model},
-            "model_info": {"id": f"{name}-{i}", "access_groups": groups},
+            "model_info": {"id": f"{name}-{i}", "access_groups": groups, "direct_access": name == "claude"},
         }
         for name, model, groups in (
             ("claude", "anthropic/claude-haiku-5-5", ["fast"]),
@@ -346,4 +346,13 @@ def test_v2_model_info_filters_by_access_group_and_counts_within_it(client, auth
     body = response.json()
     assert [m["model_name"] for m in body["data"]] == ["claude-0", "claude-1", "claude-2"]
     assert body["total_count"] == 3
+    assert body["provider_counts"] == {"anthropic": 3}
+
+
+def test_v2_model_info_direct_access_keeps_only_directly_usable_deployments(client, auth_as, mixed_provider_router):
+    with auth_as():
+        response = client.get("/v2/model/info", params={"directAccess": "true"})
+
+    body = response.json()
+    assert [m["model_name"] for m in body["data"]] == ["claude-0", "claude-1", "claude-2"]
     assert body["provider_counts"] == {"anthropic": 3}

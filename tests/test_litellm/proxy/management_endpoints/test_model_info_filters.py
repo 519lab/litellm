@@ -66,3 +66,14 @@ def test_filters_combine():
     assert both.models == (CLAUDE,)
     assert none.models == ()
     assert none.provider_counts == {"openai": 1}
+
+
+def test_direct_access_filter_keeps_only_rows_marked_directly_accessible_and_counts_within_them():
+    direct = _deployment("anthropic/claude-haiku-5-5", model_info={"direct_access": True})
+    team_only = _deployment("openai/gpt-5.1", model_info={"direct_access": False})
+    unmarked = _deployment("openai/gpt-5.1")
+
+    result = apply_model_info_filters([direct, team_only, unmarked], ModelInfoFilter(direct_access_only=True))
+
+    assert result.models == (direct,)
+    assert result.provider_counts == {"anthropic": 1}

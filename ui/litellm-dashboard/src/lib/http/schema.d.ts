@@ -18931,6 +18931,8 @@ export interface paths {
          *         sortBy / sortOrder: Sort by model_name, created_at, updated_at, costs, or status.
          *         provider: Filter to deployments routed to this provider.
          *         accessGroup: Filter to deployments in this model access group.
+         *         directAccess: Only deployments the caller can use without a team. Needs
+         *             include_team_models=true, which is what marks a deployment's direct access.
          *
          *     The response's `provider_counts` maps each provider to its number of deployments
          *     after every filter except `provider`, so a client can label provider filters.
@@ -57783,6 +57785,8 @@ export interface operations {
                 provider?: string | null;
                 /** @description Filter to deployments in this model access group */
                 accessGroup?: string | null;
+                /** @description Only deployments the caller can use without a team; needs include_team_models=true */
+                directAccess?: boolean;
             };
             header?: never;
             path?: never;
