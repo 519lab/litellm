@@ -295,3 +295,32 @@ describe("DataTable error and empty states", () => {
     expect(document.querySelectorAll('[data-slot="skeleton"]').length).toBeGreaterThan(0);
   });
 });
+
+describe("DataTable row presentation", () => {
+  const rows: Row[] = [
+    { request_id: "r1", a: "alpha", b: "beta" },
+    { request_id: "r2", a: "gamma", b: "delta" },
+  ];
+
+  it("keeps compact rows unless comfortable density is asked for", () => {
+    const { unmount } = render(<DataTable data={rows} columns={unsizedColumns} />);
+    expect(screen.getByText("alpha").closest("tr")).toHaveClass("h-8");
+    unmount();
+
+    render(<DataTable data={rows} columns={unsizedColumns} density="comfortable" />);
+    expect(screen.getByText("alpha").closest("tr")).toHaveClass("h-10");
+    expect(screen.getByText("alpha").closest("td")).toHaveClass("max-h-10");
+  });
+
+  it("adds the class getRowClassName returns to that row only", () => {
+    render(
+      <DataTable
+        data={rows}
+        columns={unsizedColumns}
+        getRowClassName={(row) => (row.request_id === "r2" ? "row-enter" : undefined)}
+      />,
+    );
+    expect(screen.getByText("gamma").closest("tr")).toHaveClass("row-enter");
+    expect(screen.getByText("alpha").closest("tr")).not.toHaveClass("row-enter");
+  });
+});

@@ -191,3 +191,70 @@ describe("SpendLogsTable", () => {
     });
   });
 });
+
+describe("SpendLogsTable live tail highlight", () => {
+  const row = (requestId: string) => ({
+    request_id: requestId,
+    api_key: "key",
+    team_id: "team",
+    model: "claude-haiku",
+    model_id: "m",
+    call_type: "acompletion",
+    spend: 0.001,
+    total_tokens: 10,
+    prompt_tokens: 5,
+    completion_tokens: 5,
+    startTime: "2026-12-06T10:00:00Z",
+    endTime: "2026-12-06T10:00:01Z",
+    cache_hit: "false",
+    messages: [],
+    response: {},
+  });
+
+  const serveRows = (requestIds: readonly string[]) =>
+    vi.mocked(useLogFilterLogic).mockImplementation(
+      () =>
+        ({
+          logsQuery: { isLoading: false, isFetching: false, isPlaceholderData: false, refetch: vi.fn() },
+          filteredLogs: { data: requestIds.map(row), total: requestIds.length, page: 1, page_size: 50, total_pages: 1 },
+          allTeams: [],
+          handleFilterChange: vi.fn(),
+          handleFilterReset: vi.fn(),
+        }) as unknown as ReturnType<typeof useLogFilterLogic>,
+    );
+
+  const props = {
+    accessToken: "test-token",
+    token: "test-token",
+    userRole: "Admin",
+    userID: "user-1",
+    premiumUser: false,
+  };
+
+  it("marks only the requests a live tail refresh added", async () => {
+    sessionStorage.setItem("isLiveTail", "true");
+    serveRows(["req-old"]);
+    const { rerender } = renderWithProviders(<SpendLogsTable {...props} />);
+    expect(await screen.findByText("req-old")).toBeInTheDocument();
+
+    serveRows(["req-new", "req-old"]);
+    rerender(<SpendLogsTable {...props} />);
+
+    await waitFor(() => expect(screen.getByText("req-new").closest("tr")).toHaveClass("row-enter"));
+    expect(screen.getByText("req-old").closest("tr")).not.toHaveClass("row-enter");
+    expect(screen.getByText("req-new").closest("tr")).toHaveClass("h-10");
+  });
+
+  it("marks nothing when live tail is off", async () => {
+    sessionStorage.setItem("isLiveTail", "false");
+    serveRows(["req-old"]);
+    const { rerender } = renderWithProviders(<SpendLogsTable {...props} />);
+    expect(await screen.findByText("req-old")).toBeInTheDocument();
+
+    serveRows(["req-new", "req-old"]);
+    rerender(<SpendLogsTable {...props} />);
+
+    expect(await screen.findByText("req-new")).toBeInTheDocument();
+    expect(screen.getByText("req-new").closest("tr")).not.toHaveClass("row-enter");
+  });
+});

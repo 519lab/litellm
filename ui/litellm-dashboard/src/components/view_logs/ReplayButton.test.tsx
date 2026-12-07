@@ -35,7 +35,10 @@ describe("normalizeMessages", () => {
   });
 
   it("filters out entries with null content", () => {
-    const input = [{ role: "user", content: null }, { role: "assistant", content: "ok" }];
+    const input = [
+      { role: "user", content: null },
+      { role: "assistant", content: "ok" },
+    ];
     expect(normalizeMessages(input)).toHaveLength(1);
     expect(normalizeMessages(input)[0].content).toBe("ok");
   });
