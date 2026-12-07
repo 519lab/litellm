@@ -9,6 +9,10 @@ release a version is based on is the `version` in `pyproject.toml`.
 
 ## [Unreleased]
 
+### Fixed
+- A key's or team's allowed model pattern now treats everything except `*` literally. The pattern was turned into a regular expression with only `*` translated, so other regex syntax stayed live: `claude-(haiku|x)*` granted `claude-haiku`, a `.` matched any character, and a crafted pattern could backtrack catastrophically on every request that checked it (CodeQL alert 572, #173)
+- No UI password is stored as unsalted SHA256 any more. Passwords set before scrypt was introduced kept their SHA256 hash until the user logged in again; the proxy now wraps every such hash in scrypt at startup, those users still log in with their existing password, and their next login moves them to a plain scrypt hash. A bare SHA256 hash is no longer accepted at login (CodeQL alert 551, #173)
+
 ## [3.1.0] - 2026-12-07
 
 ### Added
