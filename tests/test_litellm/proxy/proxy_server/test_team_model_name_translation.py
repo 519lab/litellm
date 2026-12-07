@@ -147,6 +147,9 @@ async def test_model_info_v2_translates_team_model_name(monkeypatch):
         teamId=None,
         sortBy=None,
         sortOrder="asc",
+        provider=None,
+        accessGroup=None,
+        directAccess=False,
     )
 
     names = [m["model_name"] for m in resp["data"]]
