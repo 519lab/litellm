@@ -196,6 +196,16 @@ describe("GuardrailViewer", () => {
     expect(responseRow).toHaveTextContent("T+761ms");
   });
 
+  it("says the model was skipped when a pre-call guardrail blocked the request", () => {
+    const data = makeGuardrailInformation({ guardrail_mode: "pre_call", guardrail_status: "guardrail_intervened" });
+    renderWithProviders(
+      <GuardrailViewer data={data} logEntry={{ request_id: "r", metadata: { status: "failure" } }} />,
+    );
+
+    expect(screen.getByText("LLM call skipped: blocked by a pre-call guardrail")).toBeInTheDocument();
+    expect(screen.queryByText("LLM call")).not.toBeInTheDocument();
+  });
+
   it("integration: renders with real Bedrock details without mocks", async () => {
     const user = userEvent.setup();
     const data = makeGuardrailInformation({

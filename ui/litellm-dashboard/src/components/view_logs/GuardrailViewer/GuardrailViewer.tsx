@@ -38,6 +38,10 @@ const toEntries = (data: GuardrailViewerProps["data"]): GuardrailInformation[] =
 
 const GuardrailViewer = ({ data, accessToken, logEntry }: GuardrailViewerProps) => {
   const entries = useMemo(() => toEntries(data), [data]);
+  const request = useMemo(
+    () => ({ endTime: parseRequestTime(logEntry?.endTime), failed: logEntry?.metadata?.status === "failure" }),
+    [logEntry?.endTime, logEntry?.metadata?.status],
+  );
   if (entries.length === 0) return null;
 
   const passedCount = entries.filter(isEntrySuccess).length;
@@ -81,7 +85,7 @@ const GuardrailViewer = ({ data, accessToken, logEntry }: GuardrailViewerProps) 
       )}
 
       <div className="border-b border-border px-6 py-5">
-        <RequestLifecycle entries={entries} requestEndTime={parseRequestTime(logEntry?.endTime)} />
+        <RequestLifecycle entries={entries} request={request} />
       </div>
 
       <div className="px-6 py-5">

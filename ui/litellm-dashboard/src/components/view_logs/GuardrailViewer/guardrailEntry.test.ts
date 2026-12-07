@@ -90,7 +90,7 @@ describe("buildTimeline", () => {
   });
 
   it("ends the LLM call and the response at the request's end when nothing runs after the model", () => {
-    const timeline = buildTimeline([entry({ end_time: 100.3 })], 100.76);
+    const timeline = buildTimeline([entry({ end_time: 100.3 })], { endTime: 100.76 });
 
     expect(timeline.map((item) => [item.type, item.offsetMs])).toEqual([
       ["request", 0],
@@ -98,6 +98,32 @@ describe("buildTimeline", () => {
       ["llm", 760],
       ["response", 760],
     ]);
+  });
+
+  it("marks the LLM call skipped only when a pre-call guardrail intervened and the request failed", () => {
+    const intervened = [entry({ guardrail_status: "guardrail_intervened" })];
+    const llmOf = (timeline: ReturnType<typeof buildTimeline>) => timeline.find((item) => item.type === "llm");
+
+    expect(llmOf(buildTimeline(intervened, { endTime: 100.014, failed: true }))).toEqual({
+      type: "llm",
+      label: "LLM call skipped: blocked by a pre-call guardrail",
+      offsetMs: null,
+      skipped: true,
+    });
+    expect(llmOf(buildTimeline(intervened, { endTime: 100.5, failed: false }))).toMatchObject({
+      skipped: false,
+      offsetMs: 500,
+    });
+    expect(
+      llmOf(buildTimeline([entry({ guardrail_status: "guardrail_failed_to_respond" })], { failed: true })),
+    ).toMatchObject({ skipped: false });
+    expect(
+      llmOf(
+        buildTimeline([entry({ guardrail_mode: "post_call", guardrail_status: "guardrail_intervened" })], {
+          failed: true,
+        }),
+      ),
+    ).toMatchObject({ skipped: false });
   });
 
   it("gives the LLM call no time rather than inventing one when the request end is unknown", () => {

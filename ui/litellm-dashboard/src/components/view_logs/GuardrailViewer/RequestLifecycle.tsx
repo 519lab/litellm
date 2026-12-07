@@ -1,22 +1,22 @@
 import { useMemo } from "react";
 import { cn } from "@/lib/cva.config";
-import { buildTimeline, type TimelineEntry } from "./guardrailEntry";
+import { buildTimeline, type RequestOutcome, type TimelineEntry } from "./guardrailEntry";
 import type { GuardrailInformation } from "./guardrailTypes";
 import { Dot, PlayCircle, SectionLabel, StatusCircle, ToneChip } from "./GuardrailPrimitives";
 
 function TimelineIcon({ item }: { item: TimelineEntry }) {
   if (item.type === "guardrail") return <StatusCircle success={item.isSuccess} />;
-  if (item.type === "llm") return <PlayCircle />;
+  if (item.type === "llm") return item.skipped ? <Dot /> : <PlayCircle />;
   return <Dot />;
 }
 
 interface RequestLifecycleProps {
   entries: readonly GuardrailInformation[];
-  requestEndTime?: number;
+  request: RequestOutcome;
 }
 
-export default function RequestLifecycle({ entries, requestEndTime }: RequestLifecycleProps) {
-  const timeline = useMemo(() => buildTimeline(entries, requestEndTime), [entries, requestEndTime]);
+export default function RequestLifecycle({ entries, request }: RequestLifecycleProps) {
+  const timeline = useMemo(() => buildTimeline(entries, request), [entries, request]);
 
   return (
     <div>
@@ -32,7 +32,12 @@ export default function RequestLifecycle({ entries, requestEndTime }: RequestLif
             </div>
             <div className="min-w-0 flex-1 pb-4">
               <div className="flex flex-wrap items-center gap-2">
-                <span className={cn("text-sm", item.type === "llm" ? "font-medium text-primary" : "text-foreground")}>
+                <span
+                  className={cn(
+                    "text-sm",
+                    item.type === "llm" && !item.skipped ? "font-medium text-primary" : "text-foreground",
+                  )}
+                >
                   {item.label}
                 </span>
                 {item.type === "guardrail" && (

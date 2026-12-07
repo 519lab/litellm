@@ -71,7 +71,7 @@ export const matchCountLabel = (entry: GuardrailInformation): string | null => {
 
 export type TimelineEntry =
   | { type: "request" | "response"; label: string; offsetMs: number }
-  | { type: "llm"; label: string; offsetMs: number | null }
+  | { type: "llm"; label: string; offsetMs: number | null; skipped: boolean }
   | { type: "guardrail"; label: string; offsetMs: number; isSuccess: boolean };
 
 const STAGES = [
@@ -83,9 +83,29 @@ const STAGES = [
   },
 ] as const;
 
+export interface RequestOutcome {
+  endTime?: number;
+  failed?: boolean;
+}
+
+const blockedBeforeModel = (pre: readonly GuardrailInformation[], request: RequestOutcome): boolean =>
+  Boolean(request.failed) && pre.some((entry) => entry.guardrail_status === "guardrail_intervened");
+
+const llmItem = (
+  pre: readonly GuardrailInformation[],
+  llmEnd: number | undefined,
+  request: RequestOutcome,
+  offset: (time: number) => number,
+): TimelineEntry => {
+  if (blockedBeforeModel(pre, request)) {
+    return { type: "llm", label: "LLM call skipped: blocked by a pre-call guardrail", offsetMs: null, skipped: true };
+  }
+  return { type: "llm", label: "LLM call", offsetMs: llmEnd === undefined ? null : offset(llmEnd), skipped: false };
+};
+
 export const buildTimeline = (
   entries: readonly GuardrailInformation[],
-  requestEndTime?: number,
+  request: RequestOutcome = {},
 ): readonly TimelineEntry[] => {
   if (entries.length === 0) return [];
   const sorted = [...entries].sort((a, b) => (a.start_time ?? 0) - (b.start_time ?? 0));
@@ -101,13 +121,13 @@ export const buildTimeline = (
     }));
 
   const firstPostStart = post.length > 0 ? Math.min(...post.map((entry) => entry.start_time)) : undefined;
-  const llmEnd = firstPostStart ?? requestEndTime;
-  const responseTime = Math.max(requestEndTime ?? -Infinity, ...sorted.map((entry) => entry.end_time));
+  const llmEnd = firstPostStart ?? request.endTime;
+  const responseTime = Math.max(request.endTime ?? -Infinity, ...sorted.map((entry) => entry.end_time));
 
   return [
     { type: "request", label: "Request received", offsetMs: 0 },
     ...guardrailItems(pre, STAGES[0].label),
-    { type: "llm", label: "LLM call", offsetMs: llmEnd === undefined ? null : offset(llmEnd) },
+    llmItem(pre, llmEnd, request, offset),
     ...guardrailItems(during, STAGES[1].label),
     ...guardrailItems(post, STAGES[2].label),
     { type: "response", label: "Response returned", offsetMs: offset(responseTime) },
