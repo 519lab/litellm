@@ -55,7 +55,7 @@ export function GlobalUsagePanel(props: GlobalUsagePanelProps) {
     <>
       <Tabs defaultValue="cost" className="mt-4 gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <TabsList>
+          <TabsList className="max-w-full justify-start overflow-x-auto">
             <TabsTrigger value="cost">Cost</TabsTrigger>
             {ACTIVITY_TABS.map((tab) => (
               <TabsTrigger key={tab.value} value={tab.value}>
