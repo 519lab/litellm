@@ -105,20 +105,19 @@ export function buildObjectPermission(
   currentKey: KeyResponse,
 ): ObjectPermission | null | undefined {
   const current = currentKey.object_permission;
-  const withVectorStores =
-    values.vector_stores !== undefined
-      ? { ...current, vector_stores: values.vector_stores || [] }
-      : values.object_permission;
+  const hasVectorStores = values.vector_stores !== undefined;
+  const withVectorStores = hasVectorStores ? { ...current, vector_stores: values.vector_stores || [] } : current;
   const mcp = values.mcp_servers_and_groups;
+  const untouchedMcp = hasVectorStores ? withVectorStores : values.object_permission;
   const withMcp =
     mcp !== undefined
       ? {
-          ...current,
+          ...withVectorStores,
           mcp_servers: mcp?.servers || [],
           mcp_access_groups: mcp?.accessGroups || [],
           mcp_toolsets: mcp?.toolsets || [],
         }
-      : withVectorStores;
+      : untouchedMcp;
   const toolPermissions = values.mcp_tool_permissions || {};
   const withToolPermissions =
     values.mcp_tool_permissions !== undefined && Object.keys(toolPermissions).length > 0

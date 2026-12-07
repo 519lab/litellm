@@ -144,6 +144,16 @@ describe("buildKeyUpdatePayload", () => {
     }
   });
 
+  it("keeps the edited vector stores when the MCP selection is submitted with them, as the edit form always does", () => {
+    const payload = build({
+      token: "tok",
+      vector_stores: ["vs-new"],
+      mcp_servers_and_groups: { servers: ["s1"], accessGroups: [], toolsets: [] },
+    });
+
+    expect(payload.object_permission).toMatchObject({ vector_stores: ["vs-new"], mcp_servers: ["s1"] });
+  });
+
   it("moves vector stores into object_permission when no MCP selection is submitted", () => {
     const payload = build({ token: "tok", vector_stores: ["vs-2"] });
 
