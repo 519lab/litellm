@@ -49,6 +49,7 @@ def test_v2_model_info_empty_router_happy_path(client, auth_as, empty_router):
         "current_page": 1,
         "total_pages": 0,
         "size": 50,
+        "provider_counts": {},
     }
 
 
@@ -292,3 +293,57 @@ def test_model_group_info_invalid_method(client, auth_as, null_router):
         response = client.post("/model_group/info", json={})
     assert response.status_code == 405
     assert len(response.content) > 0
+
+
+@pytest.fixture
+def mixed_provider_router(monkeypatch, mock_prisma):
+    from unittest.mock import AsyncMock
+
+    from litellm.proxy.agent_endpoints import model_list_helpers
+
+    deployments = [
+        {
+            "model_name": f"{name}-{i}",
+            "litellm_params": {"model": model},
+            "model_info": {"id": f"{name}-{i}", "access_groups": groups},
+        }
+        for name, model, groups in (
+            ("claude", "anthropic/claude-haiku-5-5", ["fast"]),
+            ("gpt", "openai/gpt-5.1", ["big"]),
+        )
+        for i in range(3)
+    ]
+    router = MagicMock()
+    router.model_list = deployments
+    monkeypatch.setattr(proxy_server, "llm_router", router)
+    monkeypatch.setattr(proxy_server, "llm_model_list", deployments)
+    monkeypatch.setattr(proxy_server, "user_model", None)
+    monkeypatch.setattr(proxy_server, "prisma_client", mock_prisma)
+    monkeypatch.setattr(proxy_server.proxy_config, "get_config", AsyncMock(return_value={}))
+
+    async def no_agents(models, user_api_key_dict):
+        return models
+
+    monkeypatch.setattr(model_list_helpers, "append_agents_to_model_info", no_agents)
+    yield router
+
+
+def test_v2_model_info_filters_by_provider_before_paginating(client, auth_as, mixed_provider_router):
+    with auth_as():
+        response = client.get("/v2/model/info", params={"provider": "openai", "size": 2})
+
+    body = response.json()
+    assert response.status_code == 200
+    assert [m["model_name"] for m in body["data"]] == ["gpt-0", "gpt-1"]
+    assert (body["total_count"], body["total_pages"]) == (3, 2)
+    assert body["provider_counts"] == {"anthropic": 3, "openai": 3}
+
+
+def test_v2_model_info_filters_by_access_group_and_counts_within_it(client, auth_as, mixed_provider_router):
+    with auth_as():
+        response = client.get("/v2/model/info", params={"accessGroup": "fast"})
+
+    body = response.json()
+    assert [m["model_name"] for m in body["data"]] == ["claude-0", "claude-1", "claude-2"]
+    assert body["total_count"] == 3
+    assert body["provider_counts"] == {"anthropic": 3}

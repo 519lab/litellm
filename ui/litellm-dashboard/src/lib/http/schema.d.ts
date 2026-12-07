@@ -18929,6 +18929,11 @@ export interface paths {
          *         modelId: Return a single deployment by LiteLLM model id.
          *         teamId: Filter to models with direct access or team membership for this team id.
          *         sortBy / sortOrder: Sort by model_name, created_at, updated_at, costs, or status.
+         *         provider: Filter to deployments routed to this provider.
+         *         accessGroup: Filter to deployments in this model access group.
+         *
+         *     The response's `provider_counts` maps each provider to its number of deployments
+         *     after every filter except `provider`, so a client can label provider filters.
          *
          *     Example request:
          *     ```
@@ -18954,7 +18959,8 @@ export interface paths {
          *         "total_count": 1,
          *         "current_page": 1,
          *         "total_pages": 1,
-         *         "size": 50
+         *         "size": 50,
+         *         "provider_counts": {"openai": 1}
          *     }
          *     ```
          */
@@ -57773,6 +57779,10 @@ export interface operations {
                 sortBy?: string | null;
                 /** @description Sort order. Options: asc, desc */
                 sortOrder?: string | null;
+                /** @description Filter to deployments routed to this provider, e.g. anthropic or openai */
+                provider?: string | null;
+                /** @description Filter to deployments in this model access group */
+                accessGroup?: string | null;
             };
             header?: never;
             path?: never;
