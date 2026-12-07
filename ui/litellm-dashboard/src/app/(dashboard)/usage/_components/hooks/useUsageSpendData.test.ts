@@ -42,6 +42,22 @@ describe("useUsageSpendData", () => {
     expect(result.current.isComparable).toBe(false);
   });
 
+  it("stays loading between the failed aggregate and the first paginated page", async () => {
+    aggregated.mockRejectedValue(new Error("no aggregate"));
+    paginatedCall.mockResolvedValue({ ...response(5), metadata: { total_spend: 5, total_pages: 1 } });
+    const settledEmpty = vi.fn();
+
+    const { result } = renderHook(() => {
+      const spend = useUsageSpendData(QUERY);
+      if (!spend.loading && spend.data.metadata.total_spend !== 5) settledEmpty();
+      return spend;
+    });
+
+    await waitFor(() => expect(result.current.data.metadata.total_spend).toBe(5));
+    expect(result.current.loading).toBe(false);
+    expect(settledEmpty).not.toHaveBeenCalled();
+  });
+
   it("ignores a response for a range that is no longer selected", async () => {
     const resolvers: ((value: ReturnType<typeof response>) => void)[] = [];
     aggregated.mockImplementation(() => new Promise((resolve) => resolvers.push(resolve)));

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { DailyData, SpendMetrics } from "@/components/UsagePage/types";
 import {
   daysInRange,
@@ -88,10 +88,31 @@ describe("daysInRange", () => {
   it("returns a single day when from and to fall on the same day", () => {
     expect(daysInRange(new Date(2026, 11, 6, 1), new Date(2026, 11, 6, 23))).toEqual(["2026-12-06"]);
   });
+});
 
-  it("counts calendar days across a daylight saving change", () => {
-    expect(daysInRange(new Date(2026, 2, 7), new Date(2026, 2, 10))).toHaveLength(4);
-    expect(daysInRange(new Date(2026, 9, 31), new Date(2026, 10, 3))).toHaveLength(4);
+describe("daysInRange across a daylight saving change", () => {
+  const originalZone = process.env.TZ;
+  beforeAll(() => {
+    process.env.TZ = "America/New_York";
+  });
+  afterAll(() => {
+    process.env.TZ = originalZone;
+  });
+
+  it("counts calendar days on both sides of the clock change", () => {
+    expect(new Date(2026, 2, 7).getTimezoneOffset()).not.toBe(new Date(2026, 2, 10).getTimezoneOffset());
+    expect(daysInRange(new Date(2026, 2, 7), new Date(2026, 2, 10))).toEqual([
+      "2026-03-07",
+      "2026-03-08",
+      "2026-03-09",
+      "2026-03-10",
+    ]);
+    expect(daysInRange(new Date(2026, 9, 31), new Date(2026, 10, 3))).toEqual([
+      "2026-10-31",
+      "2026-11-01",
+      "2026-11-02",
+      "2026-11-03",
+    ]);
   });
 });
 

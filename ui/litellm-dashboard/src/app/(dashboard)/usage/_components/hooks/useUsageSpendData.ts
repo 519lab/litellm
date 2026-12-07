@@ -55,7 +55,8 @@ export function useUsageSpendData({ accessToken, startTime, endTime, userId }: U
     return EMPTY;
   }, [current, aggregatedFailed, paginated.data]);
 
-  const loading = (ready && current === null) || paginated.loading;
+  const fallbackPending = aggregatedFailed && ready && paginated.progress.currentPage === 0;
+  const loading = (ready && current === null) || paginated.loading || fallbackPending;
 
   return {
     data,
