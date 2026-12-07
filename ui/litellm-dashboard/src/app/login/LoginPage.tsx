@@ -4,23 +4,27 @@ import { useLogin } from "@/app/(dashboard)/hooks/login/useLogin";
 import { useUIConfig } from "@/app/(dashboard)/hooks/uiConfig/useUIConfig";
 import LoadingScreen from "@/components/common_components/LoadingScreen";
 import { exchangeLoginCode, getProxyBaseUrl, switchToWorkerUrl } from "@/components/networking";
+import { Label } from "@/components/ui/label";
+import { ThemeProvider, useTheme } from "@/contexts/ThemeContext";
 import { clearTokenCookies, getCookieFromDocument } from "@/utils/cookieUtils";
 import { isJwtExpired } from "@/utils/jwtUtils";
 import { consumeReturnUrl, getLoginUrl, getReturnUrl, isValidReturnUrl } from "@/utils/returnUrlUtils";
-import { InfoCircleOutlined, CloudServerOutlined } from "@ant-design/icons";
-import { Alert, Button, Card, Form, Input, Popover, Select, Space, Typography } from "antd";
+import { CloudServerOutlined } from "@ant-design/icons";
+import { Select } from "antd";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useWorker } from "@/hooks/useWorker";
+import { AdminUiDisabled } from "./AdminUiDisabled";
+import { type Credentials, CredentialsForm, DefaultCredentialsHint, LoginError, SsoSignIn } from "./LoginForm";
+import { LoginCard, LoginLogo, LoginShell } from "./LoginShell";
 
 function LoginPageContent() {
-  const [username, setUsername] = useState("");
-  const [password, setPassword] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const { data: uiConfig, isLoading: isConfigLoading } = useUIConfig();
   const loginMutation = useLogin();
   const router = useRouter();
   const { workers, selectWorker } = useWorker();
+  const { logoUrl } = useTheme();
   const [selectedWorkerId, setSelectedWorkerId] = useState<string | null>(null);
 
   // Pre-select worker from URL param (e.g. /ui/login?worker=team-b)
@@ -98,7 +102,7 @@ function LoginPageContent() {
     setIsLoading(false);
   }, [isConfigLoading, router, uiConfig]);
 
-  const handleSubmit = () => {
+  const handleSubmit = ({ username, password }: Credentials) => {
     // If a worker is selected, point proxyBaseUrl at it before login
     const selectedWorker = workers.find((w) => w.worker_id === selectedWorkerId);
     if (selectedWorker) {
@@ -137,195 +141,79 @@ function LoginPageContent() {
   const error = loginMutation.error instanceof Error ? loginMutation.error.message : null;
   const isLoginLoading = loginMutation.isPending;
 
-  const { Title, Text, Paragraph } = Typography;
+  const startSso = () => {
+    const selectedWorker = workers.find((w) => w.worker_id === selectedWorkerId);
+    if (selectedWorker) {
+      // Store worker selection so useWorker hook restores it after redirect
+      localStorage.setItem("litellm_selected_worker_id", selectedWorker.worker_id);
+      switchToWorkerUrl(selectedWorker.url);
+    }
+    // SSO on the worker (or this instance if no worker), always
+    // include return_to so the callback redirects back here
+    const ssoBase = selectedWorker?.url ?? getProxyBaseUrl();
+    const returnTo = encodeURIComponent(getLoginUrl(window.location.origin));
+    router.push(`${ssoBase}/sso/key/generate?return_to=${returnTo}`);
+  };
 
   if (isConfigLoading || isLoading) {
     return <LoadingScreen />;
   }
 
-  // Show disabled message if admin UI is disabled
-  if (uiConfig && uiConfig.admin_ui_disabled) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50">
-        <Card className="w-full max-w-lg shadow-md">
-          <Space direction="vertical" size="middle" className="w-full">
-            <div className="text-center">
-              <Title level={2}>🚅 LiteLLM</Title>
-            </div>
+  const logoSrc = logoUrl || `${getProxyBaseUrl()}/get_image`;
 
-            <Alert
-              message="Admin UI Disabled"
-              description={
-                <>
-                  <Paragraph className="text-sm">
-                    The Admin UI has been disabled by the administrator. To re-enable it, please update the following
-                    environment variable:
-                  </Paragraph>
-                  <Paragraph className="text-sm">
-                    <code className="bg-gray-100 px-1 py-0.5 rounded-sm text-xs">DISABLE_ADMIN_UI=False</code>
-                  </Paragraph>
-                </>
-              }
-              type="warning"
-              showIcon
-            />
-          </Space>
-        </Card>
-      </div>
-    );
+  if (uiConfig && uiConfig.admin_ui_disabled) {
+    return <AdminUiDisabled logoSrc={logoSrc} />;
   }
 
+  const showWorkers = Boolean(uiConfig?.is_control_plane) && workers.length > 0;
+
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50">
-      <Card className="w-full max-w-lg shadow-md">
-        <Space direction="vertical" size="middle" className="w-full">
-          <div className="text-center">
-            <Title level={2}>🚅 LiteLLM</Title>
-          </div>
-
-          <div className="text-center">
-            <Title level={3}>Login</Title>
-            <Text type="secondary">Access your LiteLLM Admin UI.</Text>
-          </div>
-
-          {!uiConfig?.hide_default_credentials_hint && (
-            <Alert
-              message="Default Credentials"
-              description={
-                <>
-                  <Paragraph className="text-sm">
-                    By default, Username is <code className="bg-gray-100 px-1 py-0.5 rounded-sm text-xs">admin</code>{" "}
-                    and Password is your set LiteLLM Proxy
-                    <code className="bg-gray-100 px-1 py-0.5 rounded-sm text-xs">MASTER_KEY</code>.
-                  </Paragraph>
-                  <Paragraph className="text-sm">
-                    Need to set UI credentials or SSO?{" "}
-                    <a href="https://docs.litellm.ai/docs/proxy/ui" target="_blank" rel="noopener noreferrer">
-                      Check the documentation
-                    </a>
-                    .
-                  </Paragraph>
-                </>
-              }
-              type="info"
-              icon={<InfoCircleOutlined />}
-              showIcon
-            />
+    <LoginShell>
+      <LoginCard>
+        <LoginLogo src={logoSrc} />
+        <h1 className="mt-6 text-2xl font-semibold tracking-tight">Sign in</h1>
+        <p className="mt-1 text-sm text-muted-foreground">Access your LiteLLM admin console</p>
+        <div className="mt-6 space-y-5">
+          {!uiConfig?.hide_default_credentials_hint && <DefaultCredentialsHint />}
+          {error && <LoginError message={error} />}
+          {showWorkers && (
+            <div className="space-y-1.5">
+              <Label htmlFor="login-worker">Worker</Label>
+              <Select
+                id="login-worker"
+                className="w-full"
+                value={selectedWorkerId || undefined}
+                onChange={(value) => setSelectedWorkerId(value)}
+                placeholder="Choose a worker to connect to"
+                size="large"
+                suffixIcon={<CloudServerOutlined />}
+                options={workers.map((w) => ({ label: w.name, value: w.worker_id }))}
+              />
+            </div>
           )}
-
-          {error && <Alert message={error} type="error" showIcon />}
-
-          <Form onFinish={handleSubmit} layout="vertical" requiredMark={false}>
-            {uiConfig?.is_control_plane && workers.length > 0 && (
-              <Form.Item label="Worker" style={{ marginBottom: 16 }}>
-                <Select
-                  value={selectedWorkerId || undefined}
-                  onChange={(value) => setSelectedWorkerId(value)}
-                  placeholder="Choose a worker to connect to"
-                  size="large"
-                  suffixIcon={<CloudServerOutlined />}
-                  options={workers.map((w) => ({
-                    label: w.name,
-                    value: w.worker_id,
-                  }))}
-                />
-              </Form.Item>
-            )}
-
-            <Form.Item
-              label="Username"
-              name="username"
-              rules={[{ required: true, message: "Please enter your username" }]}
-            >
-              <Input
-                placeholder="Enter your username"
-                autoComplete="username"
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                disabled={isLoginLoading}
-                size="large"
-                className="rounded-md border-gray-300"
-              />
-            </Form.Item>
-
-            <Form.Item
-              label="Password"
-              name="password"
-              rules={[{ required: true, message: "Please enter your password" }]}
-            >
-              <Input.Password
-                placeholder="Enter your password"
-                autoComplete="current-password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                disabled={isLoginLoading}
-                size="large"
-              />
-            </Form.Item>
-
-            <Form.Item>
-              <Button
-                type="primary"
-                htmlType="submit"
-                loading={isLoginLoading}
-                disabled={isLoginLoading}
-                block
-                size="large"
-              >
-                {isLoginLoading ? "Logging in..." : "Login"}
-              </Button>
-            </Form.Item>
-            <Form.Item>
-              {!uiConfig?.sso_configured ? (
-                <Popover content="Please configure SSO to log in with SSO." trigger="hover">
-                  <Button disabled block size="large">
-                    Login with SSO
-                  </Button>
-                </Popover>
-              ) : (
-                <Button
-                  disabled={isLoginLoading || (!!selectedWorkerId && workers.length === 0)}
-                  onClick={() => {
-                    const selectedWorker = workers.find((w) => w.worker_id === selectedWorkerId);
-                    if (selectedWorker) {
-                      // Store worker selection so useWorker hook restores it after redirect
-                      localStorage.setItem("litellm_selected_worker_id", selectedWorkerId!);
-                      switchToWorkerUrl(selectedWorker.url);
-                    }
-                    // SSO on the worker (or this instance if no worker), always
-                    // include return_to so the callback redirects back here
-                    const ssoBase = selectedWorker?.url ?? getProxyBaseUrl();
-                    const returnTo = encodeURIComponent(getLoginUrl(window.location.origin));
-                    router.push(`${ssoBase}/sso/key/generate?return_to=${returnTo}`);
-                  }}
-                  block
-                  size="large"
-                >
-                  Login with SSO
-                </Button>
-              )}
-            </Form.Item>
-          </Form>
-        </Space>
-        {uiConfig?.sso_configured && (
-          <Alert
-            type="info"
-            showIcon
-            closable
-            message={
-              <Text>
-                Single Sign-On (SSO) is enabled. LiteLLM no longer automatically redirects to the SSO login flow upon
-                loading this page. To re-enable auto-redirect-to-SSO, set{" "}
-                <Text code>AUTO_REDIRECT_UI_LOGIN_TO_SSO=true</Text> in your environment configuration.
-              </Text>
-            }
+          <CredentialsForm isSubmitting={isLoginLoading} onSubmit={handleSubmit} />
+          <SsoSignIn
+            configured={Boolean(uiConfig?.sso_configured)}
+            disabled={isLoginLoading || (!!selectedWorkerId && workers.length === 0)}
+            onStart={startSso}
           />
-        )}
-      </Card>
-    </div>
+          {uiConfig?.sso_configured && (
+            <p className="text-xs text-muted-foreground">
+              Single sign-on is enabled, but this page no longer redirects to it on its own. Set{" "}
+              <code className="font-mono text-foreground">AUTO_REDIRECT_UI_LOGIN_TO_SSO=true</code> to turn the redirect
+              back on
+            </p>
+          )}
+        </div>
+      </LoginCard>
+    </LoginShell>
   );
 }
 
 export default function LoginPage() {
-  return <LoginPageContent />;
+  return (
+    <ThemeProvider>
+      <LoginPageContent />
+    </ThemeProvider>
+  );
 }
