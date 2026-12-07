@@ -552,13 +552,8 @@ describe("UsagePage", () => {
   it("should render and fetch usage data on mount", async () => {
     renderWithProviders(<UsagePage {...defaultProps} />);
 
-    // Wait for data to be fetched
-    await waitFor(() => {
-      expect(mockUserDailyActivityAggregatedCall).toHaveBeenCalled();
-    });
-
-    // Check that key metrics are displayed
-    const totalRequestElements = screen.getAllByText("Total Requests");
+    const totalRequestElements = await screen.findAllByText("Total Requests");
+    expect(mockUserDailyActivityAggregatedCall).toHaveBeenCalled();
     expect(totalRequestElements.length).toBeGreaterThan(0);
     expect(screen.getByText("1,500")).toBeInTheDocument();
     const successfulRequestLabelElements = screen.getAllByText("Successful Requests");
@@ -617,12 +612,8 @@ describe("UsagePage", () => {
   it("should display usage metrics and charts", async () => {
     renderWithProviders(<UsagePage {...defaultProps} />);
 
-    await waitFor(() => {
-      expect(mockUserDailyActivityAggregatedCall).toHaveBeenCalled();
-    });
-
     // Check for usage metrics cards
-    const totalRequestElements = screen.getAllByText("Total Requests");
+    const totalRequestElements = await screen.findAllByText("Total Requests");
     expect(totalRequestElements.length).toBeGreaterThan(0);
     const successfulRequestElements = screen.getAllByText("Successful Requests");
     expect(successfulRequestElements.length).toBeGreaterThan(0);
