@@ -46,6 +46,7 @@ from litellm.integrations.opentelemetry import OpenTelemetry
 from litellm.integrations.opik.opik import OpikLogger
 from litellm.integrations.posthog import PostHogLogger
 from litellm.integrations.prometheus import PrometheusLogger
+from litellm.integrations.generic_api.generic_api_callback import GenericAPILogger
 from litellm.integrations.s3_v2 import S3Logger
 from litellm.integrations.sqs import SQSLogger
 from litellm.integrations.vector_store_integrations.vector_store_pre_call_hook import (
@@ -108,6 +109,7 @@ class CustomLoggerRegistry:
         "vantage": VantageLogger,
         "posthog": PostHogLogger,
         "newrelic": NewRelicLogger,
+        "generic_api": GenericAPILogger,
     }
 
     try:
@@ -124,13 +126,8 @@ class CustomLoggerRegistry:
             SMTPEmailLogger,
         )
 
-        from litellm.integrations.generic_api.generic_api_callback import (
-            GenericAPILogger,
-        )
-
         enterprise_loggers = {
             "pagerduty": PagerDutyAlerting,
-            "generic_api": GenericAPILogger,
             "resend_email": ResendEmailLogger,
             "sendgrid_email": SendGridEmailLogger,
             "smtp_email": SMTPEmailLogger,

@@ -692,6 +692,10 @@ async def test_soft_budget_alert():
 
     # Store in cache
     user_api_key_cache.set_cache(key=hash_token(user_key), value=valid_token)
+    # Budget alerts read spend from the per-key spend counter, like enforcement
+    litellm.proxy.proxy_server.spend_counter_cache.in_memory_cache.set_cache(
+        key=f"spend:key:{hash_token(user_key)}", value=current_spend
+    )
 
     # Mock proxy server settings
     setattr(litellm.proxy.proxy_server, "user_api_key_cache", user_api_key_cache)

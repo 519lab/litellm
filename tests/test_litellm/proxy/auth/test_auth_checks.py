@@ -4719,3 +4719,37 @@ def test_is_model_allowed_by_pattern_treats_everything_but_star_literally(model,
 
     assert is_model_allowed_by_pattern(model=model, allowed_model_pattern=pattern) is expected
 
+
+
+class _RecordingBudgetAlerts:
+    def __init__(self) -> None:
+        self.alerts: list = []
+
+    async def budget_alerts(self, type, user_info):
+        self.alerts.append((type, user_info.spend))
+
+
+async def _counter_spend(counter_key, fallback_spend, max_budget=None, **kwargs):
+    if counter_key == "spend:key:stale-token":
+        return 9.0
+    return fallback_spend
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("check", "alert_type"),
+    [
+        (_virtual_key_soft_budget_check, "soft_budget"),
+        (_virtual_key_max_budget_alert_check, "max_budget_alert"),
+    ],
+)
+async def test_key_budget_alerts_read_spend_counter_not_stale_cached_spend(check, alert_type):
+    """The cached key object's spend is not updated after requests; alerts must read the spend counter."""
+    valid_token = UserAPIKeyAuth(token="stale-token", spend=0.0, soft_budget=5.0, max_budget=10.0, user_id="u")
+    proxy_logging_obj = _RecordingBudgetAlerts()
+
+    with patch("litellm.proxy.proxy_server.get_current_spend", _counter_spend):
+        await check(valid_token=valid_token, proxy_logging_obj=proxy_logging_obj)
+        await asyncio.sleep(0.05)
+
+    assert proxy_logging_obj.alerts == [(alert_type, 9.0)]

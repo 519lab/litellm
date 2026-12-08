@@ -4150,3 +4150,19 @@ def test_debugging_log_with_json_logs_tolerates_missing_headers(logging_obj, mon
         logging_obj._print_llm_call_debugging_log(api_base="https://api.openai.com/v1", headers=None, additional_args={})
 
     assert "https://api.openai.com/v1" in warning.call_args.kwargs["extra"]["api_base"]
+
+
+def test_generic_api_callback_available_without_enterprise_package():
+    import subprocess
+
+    probe = (
+        "import sys\n"
+        "sys.modules['litellm_enterprise'] = None\n"
+        "from litellm.integrations.generic_api.generic_api_callback import GenericAPILogger\n"
+        "from litellm.litellm_core_utils import litellm_logging\n"
+        "from litellm.litellm_core_utils.custom_logger_registry import CustomLoggerRegistry\n"
+        "assert litellm_logging.GenericAPILogger is GenericAPILogger\n"
+        "assert CustomLoggerRegistry.CALLBACK_CLASS_STR_TO_CLASS_TYPE['generic_api'] is GenericAPILogger\n"
+    )
+    result = subprocess.run([sys.executable, "-c", probe], capture_output=True, text=True, timeout=300)
+    assert result.returncode == 0, result.stderr[-2000:]

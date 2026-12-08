@@ -1,7 +1,7 @@
 import asyncio
 import json
 import time
-from typing import Any, AsyncIterator, Dict, Optional, cast
+from typing import Any, AsyncIterator, Dict, Literal, Optional, Protocol, cast, runtime_checkable
 from uuid import uuid4
 
 import fastapi
@@ -25,6 +25,19 @@ from litellm.types.llms.openai import ResponseAPIUsage, ResponsesAPIResponse
 from litellm.types.responses.main import DeleteResponseResult
 
 router = APIRouter()
+
+
+@runtime_checkable
+class UnifiedObjectStore(Protocol):
+    async def store_unified_object_id(
+        self,
+        unified_object_id: str,
+        file_object: ResponsesAPIResponse,
+        litellm_parent_otel_span: None,
+        model_object_id: str,
+        file_purpose: Literal["response"],
+        user_api_key_dict: UserAPIKeyAuth,
+    ) -> None: ...
 
 
 @router.post(
@@ -219,16 +232,9 @@ async def responses_api(
         # Store in managed objects table if background mode is enabled
         if data.get("background") and isinstance(response, ResponsesAPIResponse):
             if response.status in ["queued", "in_progress"]:
-                from litellm_enterprise.proxy.hooks.managed_files import (  # type: ignore
-                    _PROXY_LiteLLMManagedFiles,
-                )
+                managed_files_obj = proxy_logging_obj.get_proxy_hook("managed_files")
 
-                managed_files_obj = cast(
-                    Optional[_PROXY_LiteLLMManagedFiles],
-                    proxy_logging_obj.get_proxy_hook("managed_files"),
-                )
-
-                if managed_files_obj and llm_router:
+                if isinstance(managed_files_obj, UnifiedObjectStore) and llm_router:
                     try:
                         # Get the actual deployment model_id from hidden params
                         hidden_params = getattr(response, "_hidden_params", {}) or {}
