@@ -4,7 +4,7 @@ set -euo pipefail
 UV_VERSION="0.11.7"
 PYTHON_VERSION="3.12"
 DEFAULT_EXTRAS="proxy,proxy-runtime,extra_proxy,semantic-router"
-FORK_URL="${LITELLM_FORK_URL:-https://github.com/519lab/litellm.git}"
+FORK_URL="${LITELLM_FORK_URL:-https://github.com/519lab/unlitelm.git}"
 UV_DOWNLOAD_BASE="${LITELLM_UV_DOWNLOAD_BASE:-https://github.com/astral-sh/uv/releases/download}"
 INSTALL_HOME="${XDG_DATA_HOME:-$HOME/.local/share}/litellm-install"
 STABLE_TAG='^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'
@@ -13,7 +13,7 @@ usage() {
   cat <<EOF
 Usage: install.sh [--ref REF] [--dir PATH] [--venv PATH] [--extras LIST] [--dry-run]
 
-Installs a 519lab/litellm release the way the production image does: a git checkout
+Installs a 519lab/unlitelm release the way the production image does: a git checkout
 of the release plus a virtualenv synced exactly to its uv.lock, with litellm and the
 workspace packages installed editable from the checkout. Running it again with a newer
 --ref upgrades in place. It never restarts anything; restart services that use the venv.
@@ -242,7 +242,7 @@ main() {
   parse_args "$@"
   local ref
   ref="$(resolve_ref "$REF")"
-  say "Installing 519lab/litellm $ref"
+  say "Installing 519lab/unlitelm $ref"
   if [ "$DRY_RUN" = true ] && [ ! -e "$DIR" ]; then
     die "--dry-run previews an upgrade of an existing install, and $DIR does not exist"
   fi

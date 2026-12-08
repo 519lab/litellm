@@ -88,7 +88,7 @@ def up() -> None:
             "lite autoroute up launches a local litellm proxy, which needs the proxy runtime that the "
             f"thin `litellm[cli]` install does not include (missing: {', '.join(missing)}). Install "
             "`litellm[proxy]` and the rest of the proxy runtime with the fork installer: "
-            "`git clone https://github.com/519lab/litellm.git && litellm/scripts/install.sh --ref <tag-or-branch>`."
+            "`git clone https://github.com/519lab/unlitelm.git && litellm/scripts/install.sh --ref <tag-or-branch>`."
         )
 
     try:

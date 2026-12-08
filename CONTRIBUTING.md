@@ -29,7 +29,7 @@ Here are the core requirements for any PR submitted to LiteLLM:
 
 ```bash
 # Clone the fork
-git clone https://github.com/519lab/litellm.git
+git clone https://github.com/519lab/unlitelm.git
 cd litellm
 
 # Create a new branch for your feature (see "Commit and Branch Conventions" below)

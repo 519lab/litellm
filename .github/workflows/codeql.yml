@@ -18,7 +18,7 @@ permissions: {}
 
 jobs:
   analyze:
-    if: github.event_name != 'schedule' || github.repository == '519lab/litellm'
+    if: github.event_name != 'schedule' || github.repository == '519lab/unlitelm'
     name: Analyze (${{ matrix.language }})
     runs-on: ubuntu-24.04
     timeout-minutes: 30

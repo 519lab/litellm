@@ -1,6 +1,6 @@
 # Changelog
 
-Changes to this fork (`519lab/litellm`, formerly `ggrace519/litellm`) on top of upstream LiteLLM. Entries accumulate
+Changes to this fork (`519lab/unlitelm`, formerly `519lab/litellm` and before that `ggrace519/litellm`) on top of upstream LiteLLM. Entries accumulate
 under Unreleased on `develop`. Once CI passes on `develop`, the `version` job of `.github/workflows/promote.yml` opens a
 `chore(release): roll changelog into X.Y.Z` pull request that moves them under the next dated version heading; merging
 it lets the promotion pull request open, and merging that tags `vX.Y.Z` on `main` and publishes a GitHub release with
@@ -8,6 +8,9 @@ the section as its notes. The fork's releases have their own semantic version li
 release a version is based on is the `version` in `pyproject.toml`.
 
 ## [Unreleased]
+
+### Changed
+- The fork is now published as UnLiteLM, and the repository moved from `519lab/litellm` to `519lab/unlitelm`. GitHub redirects the old URL for clones, fetches and the API, so existing checkouts and the installer in earlier releases keep working, but new links and the installer's default `LITELLM_FORK_URL` use the new name. The README now opens with a notice that this is an unofficial fork of LiteLLM, not affiliated with BerriAI, in place of upstream's title, badges, deploy buttons and adopter logos. The Python package is still `litellm`
 
 ## [3.1.1] - 2026-12-08
 

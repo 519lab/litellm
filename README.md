@@ -1,6 +1,6 @@
-# 519lab/litellm
+# UnLiteLM
 
-An unofficial fork of [LiteLLM](https://github.com/BerriAI/litellm), the open source AI gateway, maintained by 519lab. It is not affiliated with or endorsed by BerriAI, the authors of LiteLLM. The fork carries its own fixes and features on top of upstream and publishes its own releases on a separate version line; see [CHANGELOG.md](CHANGELOG.md). Report problems with this fork in this repository's issues, not upstream. The code keeps its original licenses and copyright notices; see [LICENSE](LICENSE)
+UnLiteLM is an unofficial fork of [LiteLLM](https://github.com/BerriAI/litellm), the open source AI gateway, maintained by 519lab. It is not affiliated with or endorsed by BerriAI, the authors of LiteLLM. The fork carries its own fixes and features on top of upstream and publishes its own releases on a separate version line; see [CHANGELOG.md](CHANGELOG.md). Report problems with this fork in this repository's issues, not upstream. The code keeps its original licenses and copyright notices; see [LICENSE](LICENSE)
 
 The rest of this README is upstream's overview of LiteLLM, and its documentation links point to the upstream docs
 
