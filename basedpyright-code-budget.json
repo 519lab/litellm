@@ -1,6 +1,6 @@
 {
   "reportAny": {
-    "limit": 37474
+    "limit": 37472
   },
   "reportArgumentType": {
     "limit": 2704
@@ -24,7 +24,7 @@
     "limit": 42
   },
   "reportExplicitAny": {
-    "limit": 10388
+    "limit": 10387
   },
   "reportFunctionMemberAccess": {
     "limit": 11
@@ -60,7 +60,7 @@
     "limit": 15902
   },
   "reportMissingTypeStubs": {
-    "limit": 41
+    "limit": 36
   },
   "reportOperatorIssue": {
     "limit": 0
@@ -84,7 +84,7 @@
     "limit": 77
   },
   "reportPrivateUsage": {
-    "limit": 2437
+    "limit": 2436
   },
   "reportRedeclaration": {
     "limit": 12

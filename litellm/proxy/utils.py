@@ -56,25 +56,6 @@ from litellm.types.proxy.model_listing import ModelInfoResponse
 from litellm.types.utils import CallTypes, CallTypesLiteral, ModelInfo
 
 try:
-    from litellm_enterprise.enterprise_callbacks.send_emails.base_email import (
-        BaseEmailLogger,
-    )
-    from litellm_enterprise.enterprise_callbacks.send_emails.resend_email import (
-        ResendEmailLogger,
-    )
-    from litellm_enterprise.enterprise_callbacks.send_emails.sendgrid_email import (
-        SendGridEmailLogger,
-    )
-    from litellm_enterprise.enterprise_callbacks.send_emails.smtp_email import (
-        SMTPEmailLogger,
-    )
-except ImportError:
-    BaseEmailLogger = None  # type: ignore
-    SendGridEmailLogger = None  # type: ignore
-    SMTPEmailLogger = None  # type: ignore
-    ResendEmailLogger = None  # type: ignore
-
-try:
     import backoff
 except ImportError:
     raise ImportError("backoff is not installed. Please install it via 'pip install backoff'")
@@ -103,6 +84,7 @@ from litellm.integrations.custom_guardrail import (
 from litellm.proxy.hooks.sensitive_data_routing import (
     _PROXY_SensitiveDataRoutingHandler,
 )
+from litellm.integrations.budget_alert_emails import BudgetAlertEmailer, build_smtp_budget_alert_emailer
 from litellm.integrations.custom_logger import CustomLogger
 from litellm.integrations.prometheus import PrometheusLogger
 from litellm.integrations.SlackAlerting.slack_alerting import SlackAlerting
@@ -199,33 +181,6 @@ def print_verbose(print_statement):
     verbose_proxy_logger.debug("{}\n{}".format(print_statement, traceback.format_exc()))
     if litellm.set_verbose:
         print(f"LiteLLM Proxy: {_redact_string(str(print_statement))}")  # noqa: T201
-
-
-def _get_email_logger_class():
-    """
-    Determine which email logger class to use based on environment variables.
-    Priority: SendGrid > Resend > SMTP > BaseEmailLogger (fallback)
-
-    Returns:
-        The email logger class to use, or None if BaseEmailLogger is not available
-    """
-    if BaseEmailLogger is None:
-        return None
-
-    # Check for SendGrid API key
-    if SendGridEmailLogger is not None and os.getenv("SENDGRID_API_KEY"):
-        return SendGridEmailLogger
-
-    # Check for Resend API key
-    if ResendEmailLogger is not None and os.getenv("RESEND_API_KEY"):
-        return ResendEmailLogger
-
-    # Check for SMTP configuration
-    if SMTPEmailLogger is not None and os.getenv("SMTP_HOST"):
-        return SMTPEmailLogger
-
-    # Fallback to BaseEmailLogger (though it won't actually send emails)
-    return BaseEmailLogger
 
 
 class InternalUsageCache:
@@ -474,14 +429,9 @@ class ProxyLogging:
             alerting=self.alerting,
             internal_usage_cache=self.internal_usage_cache.dual_cache,
         )
-        self.email_logging_instance: Optional[Any] = None
-        if BaseEmailLogger is not None:
-            email_logger_class = _get_email_logger_class()
-            if email_logger_class is not None:
-                # All email logger classes now accept internal_usage_cache
-                self.email_logging_instance = email_logger_class(
-                    internal_usage_cache=self.internal_usage_cache.dual_cache,  # type: ignore[call-arg]
-                )
+        self.email_logging_instance: BudgetAlertEmailer | None = build_smtp_budget_alert_emailer(
+            cache=self.internal_usage_cache.dual_cache
+        )
         self.premium_user = premium_user
         self.service_logging_obj = ServiceLogging()
         self.db_spend_update_writer = DBSpendUpdateWriter()
@@ -5057,72 +5007,52 @@ def _create_smtp_connection(smtp_host: str, smtp_port: int) -> smtplib.SMTP:
     return smtplib.SMTP(host=smtp_host, port=smtp_port)
 
 
-async def send_email(
-    receiver_email: Optional[str] = None,
-    subject: Optional[str] = None,
-    html: Optional[str] = None,
-):
-    """
-    smtp_host,
-    smtp_port,
-    smtp_username,
-    smtp_password,
-    sender_name,
-    sender_email,
-    """
-    ## SERVER SETUP ##
-
-    smtp_host = os.getenv("SMTP_HOST")
-    smtp_port = int(os.getenv("SMTP_PORT", "587"))  # default to port 587
+def _smtp_send(smtp_host: str, smtp_port: int, sender_email: str, receiver_email: str, message: MIMEMultipart) -> None:
     smtp_username = os.getenv("SMTP_USERNAME")
     smtp_password = os.getenv("SMTP_PASSWORD")
+    using_ssl = _should_use_smtp_ssl(smtp_port=smtp_port)
+    with _create_smtp_connection(smtp_host=smtp_host, smtp_port=smtp_port) as server:
+        if not using_ssl and os.getenv("SMTP_TLS", "True") != "False":
+            server.starttls(context=ssl.create_default_context())
+        if smtp_username and smtp_password:
+            server.login(user=smtp_username, password=smtp_password)
+        server.send_message(msg=message, from_addr=sender_email, to_addrs=receiver_email)
+
+
+async def deliver_email(receiver_email: str, subject: str, html: str) -> None:
+    smtp_host = os.getenv("SMTP_HOST")
+    smtp_port = int(os.getenv("SMTP_PORT", "587"))
     sender_email = os.getenv("SMTP_SENDER_EMAIL", None)
     if sender_email is None:
         raise ValueError("Trying to use SMTP, but SMTP_SENDER_EMAIL is not set")
+    if smtp_host is None:
+        raise ValueError("Trying to use SMTP, but SMTP_HOST is not set")
+
+    email_message = MIMEMultipart()
+    email_message["From"] = sender_email
+    email_message["To"] = receiver_email
+    email_message["Subject"] = subject
+    email_message.attach(MIMEText(html, "html"))
+    verbose_proxy_logger.debug("sending email from %s to %s", sender_email, receiver_email)
+    await asyncio.to_thread(_smtp_send, smtp_host, smtp_port, sender_email, receiver_email, email_message)
+
+
+async def send_email(
+    receiver_email: str | None = None,
+    subject: str | None = None,
+    html: str | None = None,
+) -> None:
     if receiver_email is None:
         raise ValueError(f"No receiver email provided for SMTP email. {receiver_email}")
     if subject is None:
         raise ValueError(f"No subject provided for SMTP email. {subject}")
     if html is None:
         raise ValueError(f"No HTML body provided for SMTP email. {html}")
-
-    ## EMAIL SETUP ##
-    email_message = MIMEMultipart()
-    email_message["From"] = sender_email
-    email_message["To"] = receiver_email
-    email_message["Subject"] = subject
-    verbose_proxy_logger.debug("sending email from %s to %s", sender_email, receiver_email)
-
-    if smtp_host is None:
-        raise ValueError("Trying to use SMTP, but SMTP_HOST is not set")
-
-    # Attach the body to the email
-    email_message.attach(MIMEText(html, "html"))
-
     try:
-        using_ssl = _should_use_smtp_ssl(smtp_port=smtp_port)
-        with _create_smtp_connection(
-            smtp_host=smtp_host,
-            smtp_port=smtp_port,
-        ) as server:
-            if not using_ssl and os.getenv("SMTP_TLS", "True") != "False":
-                server.starttls(context=ssl.create_default_context())
-
-            # Login to your email account only if smtp_username and smtp_password are provided
-            if smtp_username and smtp_password:
-                server.login(
-                    user=smtp_username,
-                    password=smtp_password,
-                )
-
-            # Send the email
-            server.send_message(
-                msg=email_message,
-                from_addr=sender_email,
-                to_addrs=receiver_email,
-            )
-
-    except Exception as e:
+        await deliver_email(receiver_email=receiver_email, subject=subject, html=html)
+    except ValueError:
+        raise
+    except Exception as e:  # noqa: BLE001  # a failed email must never fail the caller's request
         verbose_proxy_logger.exception("An error occurred while sending the email:" + str(e))
 
 

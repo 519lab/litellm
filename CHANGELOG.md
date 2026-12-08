@@ -9,6 +9,12 @@ release a version is based on is the `version` in `pyproject.toml`.
 
 ## [Unreleased]
 
+### Changed
+- Budget alert emails are sent by MIT code in `litellm/integrations/budget_alert_emails.py` instead of the BerriAI-licensed `litellm_enterprise` email loggers, ahead of removing that package. With `SMTP_HOST` set and `email` in `general_settings.alerting` (or a team's `soft_budget_alerting_emails`), a soft budget alert goes to the key or user owner and any configured alert emails, a team soft budget alert to the team's alert emails, and a max budget alert to the owner at 80% of the budget, or to each recipient list in `max_budget_alert_emails` as its threshold is crossed. Each recipient gets an alert at most once per `EMAIL_BUDGET_ALERT_TTL` (24 hours by default), and a failed send is retried on the next alert instead of being suppressed. SendGrid and Resend are no longer used for budget alerts; SMTP is the only transport. The SMTP send also runs off the event loop now, so a slow mail server no longer stalls the proxy (#186)
+
+### Fixed
+- The `generic_api` callback works when the `litellm_enterprise` package is not installed. Its MIT logger was imported inside the same try block as the enterprise loggers, so without that package the callback silently resolved to a no-op logger. A `background=true` Responses API call likewise no longer fails with HTTP 500 after the job was already created upstream when that package is missing; the response is returned and storing it as a managed object is skipped (#186)
+
 ## [3.1.1] - 2026-12-08
 
 ### Fixed

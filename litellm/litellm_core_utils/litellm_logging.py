@@ -174,6 +174,8 @@ from .initialize_dynamic_callback_params import (
 )
 from .specialty_caches.dynamic_logging_cache import DynamicLoggingCache
 
+from litellm.integrations.generic_api.generic_api_callback import GenericAPILogger
+
 if TYPE_CHECKING:
     from litellm.llms.base_llm.passthrough.transformation import BasePassthroughConfig
 try:
@@ -196,14 +198,11 @@ try:
         StandardLoggingPayloadSetup as EnterpriseStandardLoggingPayloadSetup,
     )
 
-    from litellm.integrations.generic_api.generic_api_callback import GenericAPILogger
-
     EnterpriseStandardLoggingPayloadSetupVAR: Optional[Type[EnterpriseStandardLoggingPayloadSetup]] = (
         EnterpriseStandardLoggingPayloadSetup
     )
 except Exception as e:
-    verbose_logger.debug(f"[Non-Blocking] Unable to import GenericAPILogger - LiteLLM Enterprise Feature - {str(e)}")
-    GenericAPILogger = CustomLogger  # type: ignore
+    verbose_logger.debug(f"[Non-Blocking] Unable to import LiteLLM Enterprise callbacks - {str(e)}")
     ResendEmailLogger = CustomLogger  # type: ignore
     SendGridEmailLogger = CustomLogger  # type: ignore
     SMTPEmailLogger = CustomLogger  # type: ignore
