@@ -60,6 +60,9 @@ _PASCAL_TO_WIRE: Dict[str, str] = {
 }
 
 
+_INVALID_PARAMS_MESSAGE = "Invalid params"
+
+
 def _build_message_send_params(params: dict[str, Any]) -> "MessageSendParams":
     """Build MessageSendParams from wire (0.3) or A2A 1.0 JSON-RPC params."""
     from a2a.compat.v0_3.types import MessageSendParams
@@ -378,7 +381,7 @@ async def _handle_stream_message(
     try:
         message_send_params = _build_message_send_params(params)
     except (ValidationError, ValueError) as e:
-        invalid_params_message = f"Invalid params: {e}"
+        verbose_proxy_logger.debug(f"Rejected A2A message/stream params: {e}")
 
         async def _invalid_params_stream():
             yield (
@@ -386,7 +389,7 @@ async def _handle_stream_message(
                     {
                         "jsonrpc": "2.0",
                         "id": request_id,
-                        "error": {"code": -32602, "message": invalid_params_message},
+                        "error": {"code": -32602, "message": _INVALID_PARAMS_MESSAGE},
                     }
                 )
                 + "\n"
@@ -793,7 +796,8 @@ async def invoke_agent_a2a(
             try:
                 message_send_params = _build_message_send_params(params)
             except (ValidationError, ValueError) as e:
-                return _jsonrpc_error(request_id, -32602, f"Invalid params: {e}")
+                verbose_proxy_logger.debug(f"Rejected A2A message/send params: {e}")
+                return _jsonrpc_error(request_id, -32602, _INVALID_PARAMS_MESSAGE)
 
             a2a_request = SendMessageRequest(
                 id=request_id if request_id is not None else "",

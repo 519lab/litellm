@@ -10,6 +10,7 @@ from datetime import datetime, timezone
 from typing import Any, Dict, List, Literal, Optional, Type, TypeVar, Union, cast
 from urllib.parse import urlparse
 
+import yaml
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 
@@ -1418,6 +1419,13 @@ async def get_major_airlines():
         raise HTTPException(status_code=500, detail=f"Error reading major_airlines.json: {str(e)}") from e
 
 
+def _yaml_syntax_error_message(error: yaml.YAMLError) -> str:
+    mark = error.problem_mark if isinstance(error, yaml.MarkedYAMLError) else None
+    if mark is None:
+        return "Invalid YAML syntax"
+    return f"Invalid YAML syntax at line {mark.line + 1}, column {mark.column + 1}"
+
+
 @router.post(
     "/guardrails/validate_blocked_words_file",
     tags=["Guardrails"],
@@ -1456,7 +1464,6 @@ async def validate_blocked_words_file(request: Dict[str, str]):
     }
     ```
     """
-    import yaml
 
     try:
         file_content = request.get("file_content", "")
@@ -1503,7 +1510,7 @@ async def validate_blocked_words_file(request: Dict[str, str]):
             "message": f"Valid YAML file with {len(blocked_words_list)} blocked word(s)",
         }
     except yaml.YAMLError as e:
-        return {"valid": False, "error": f"Invalid YAML syntax: {str(e)}"}
+        return {"valid": False, "error": _yaml_syntax_error_message(e)}
     except Exception:
         verbose_proxy_logger.exception("Error validating blocked words file")
         return {"valid": False, "error": "Validation error"}

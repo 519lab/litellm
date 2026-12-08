@@ -9,6 +9,9 @@ release a version is based on is the `version` in `pyproject.toml`.
 
 ## [Unreleased]
 
+### Fixed
+- Invalid `message/send` and `message/stream` params on the A2A invoke endpoint are answered with the JSON-RPC standard message `Invalid params` (code -32602) instead of the validator's exception text, which echoed the submitted values back. `/guardrails/validate_blocked_words_file` reports a YAML syntax error by line and column instead of PyYAML's message, which quoted the uploaded file. The cookbook's `claude-agent-sdk` requirement and a test fixture's Pillow floor are raised to versions without known advisories (#179)
+
 ## [3.1.0] - 2026-12-07
 
 ### Added

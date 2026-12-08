@@ -2355,3 +2355,25 @@ async def test_validate_blocked_words_file_generic_error_is_fixed_text(mocker):
     result = await validate_blocked_words_file(request)
 
     assert result == {"valid": False, "error": "Validation error"}
+
+
+@pytest.mark.asyncio
+async def test_validate_blocked_words_file_yaml_error_reports_position_only():
+    from litellm.proxy.guardrails.guardrail_endpoints import validate_blocked_words_file
+
+    result = await validate_blocked_words_file(
+        {"file_content": "blocked_words:\n  - keyword: canary-secret\n    action: [BLOCK\n"}
+    )
+
+    assert result["valid"] is False
+    assert result["error"] == "Invalid YAML syntax at line 4, column 1"
+    assert "canary-secret" not in result["error"]
+    assert "BLOCK" not in result["error"]
+
+
+def test_yaml_syntax_error_message_without_position_is_fixed_text():
+    import yaml
+
+    from litellm.proxy.guardrails.guardrail_endpoints import _yaml_syntax_error_message
+
+    assert _yaml_syntax_error_message(yaml.YAMLError("canary-secret")) == "Invalid YAML syntax"

@@ -1323,8 +1323,40 @@ async def test_handle_stream_message_rejects_invalid_params_with_32602():
         chunk.decode() if isinstance(chunk, bytes) else chunk for chunk in chunks
     )
     payload = json.loads(body.strip())
-    assert payload["error"]["code"] == -32602
+    assert payload["error"] == {"code": -32602, "message": "Invalid params"}
     assert payload["id"] == "req-1"
+
+
+@pytest.mark.asyncio
+async def test_send_message_invalid_params_returns_fixed_message():
+    from litellm.proxy._types import UserAPIKeyAuth
+
+    agent = _make_agent_mock()
+    mock_request = _make_request_mock(
+        "message/send", {"message": {"role": "canary-role-value", "parts": 7}}
+    )
+    send_mock = AsyncMock()
+
+    with ExitStack() as stack:
+        for p in _base_patches(agent):
+            stack.enter_context(p)
+        stack.enter_context(patch("litellm.a2a_protocol.main.A2A_SDK_AVAILABLE", True))
+        stack.enter_context(patch("litellm.a2a_protocol.asend_message", new=send_mock))
+
+        from litellm.proxy.agent_endpoints.a2a_endpoints import invoke_agent_a2a
+
+        response = await invoke_agent_a2a(
+            agent_id="test-agent",
+            request=mock_request,
+            fastapi_response=MagicMock(),
+            user_api_key_dict=UserAPIKeyAuth(api_key="sk-test", user_id="u1"),
+        )
+
+    body = json.loads(response.body.decode())
+    assert response.status_code == 400
+    assert body["error"] == {"code": -32602, "message": "Invalid params"}
+    assert body["id"] == "req-1"
+    send_mock.assert_not_called()
 
 
 @pytest.mark.asyncio
