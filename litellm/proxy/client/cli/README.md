@@ -495,10 +495,10 @@ Cursor is not supported: it has no equivalent file-based config to hot-patch thi
 
 #### Install the CLI
 
-`lite autoroute up` builds and runs a throwaway litellm proxy locally, so unlike the rest of this CLI it needs the proxy server runtime, not just the thin `litellm[cli]` client. Install `litellm[proxy]` (which ships the `lite` command too) with this fork's installer. It clones 519lab/litellm into `~/litellm` at the latest release, downloads a pinned, checksum-verified `uv`, and syncs `~/litellm/.venv` exactly to that release's `uv.lock` with the same extras the production image uses. It needs `git`, `curl` and a Rust toolchain (`cargo`, from https://rustup.rs) for the native extension:
+`lite autoroute up` builds and runs a throwaway litellm proxy locally, so unlike the rest of this CLI it needs the proxy server runtime, not just the thin `litellm[cli]` client. Install `litellm[proxy]` (which ships the `lite` command too) with this fork's installer. It clones 519lab/unlitelm into `~/litellm` at the latest release, downloads a pinned, checksum-verified `uv`, and syncs `~/litellm/.venv` exactly to that release's `uv.lock` with the same extras the production image uses. It needs `git`, `curl` and a Rust toolchain (`cargo`, from https://rustup.rs) for the native extension:
 
 ```bash
-git clone https://github.com/519lab/litellm.git /tmp/litellm-installer
+git clone https://github.com/519lab/unlitelm.git /tmp/litellm-installer
 /tmp/litellm-installer/scripts/install.sh
 ~/litellm/.venv/bin/lite --help
 ```
