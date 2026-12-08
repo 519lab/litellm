@@ -9,6 +9,9 @@ release a version is based on is the `version` in `pyproject.toml`.
 
 ## [Unreleased]
 
+### Docs
+- The README's install steps work on a fresh machine: they ran `scripts/install.sh --dry-run` first, which only previews an upgrade and refuses a directory with no install yet, and they pinned v3.1.0. The install command now takes the latest release, with `--ref` and `--dry-run` described for pinning and upgrades. The licensing section says budget alert emails are MIT code since v3.1.1 and that removing `enterprise/` comes next as a major release, and the feature list describes the budget alert emails and when they fire (#186)
+
 ## [3.1.1] - 2026-12-08
 
 ### Fixed

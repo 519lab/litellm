@@ -14,11 +14,13 @@ For local models served by llama.cpp, the fork ships a callback that repairs the
 
 The dashboard gains persistent playground history, replay of logged requests in the playground, headline figures with sparklines on the Usage page, and a live telemetry rail for admins (request rate, error rate, month-to-date spend and model health) backed by `GET /global/activity/live`. `GET /v2/model/info` takes provider, access group and direct access filters
 
+Budget alert emails (soft budget and max budget alerts for virtual keys, and soft budget alerts for teams that list alert emails) are sent over SMTP by MIT code in `litellm/integrations/budget_alert_emails.py` rather than by upstream's enterprise package, once `SMTP_HOST` is set and `email` is in `general_settings.alerting` (a team's soft budget alert emails need only `SMTP_HOST`). Key alerts read the same spend counter that budget enforcement uses, so they fire on the next request after the key's spend crosses the threshold
+
 The fork also carries a long list of security and correctness fixes, among them closing a privilege escalation through UI session tokens, refusing caller-supplied `api_base` redirects that could exfiltrate stored provider credentials, ownership checks on Responses API ids and spend logs, redaction of internal error details returned to clients, and session revocation on logout. [CHANGELOG.md](CHANGELOG.md) lists every change with its issue, and [DEMO.md](DEMO.md) shows how to try the larger features, including the environment variables only this fork reads
 
 ## Licensing and enterprise code
 
-Everything outside `enterprise/` is under the MIT license, the same as upstream. The `enterprise/` directory (the `litellm-enterprise` package) is under BerriAI's separate [Enterprise License](enterprise/LICENSE.md), which does not allow production use without a commercial agreement with BerriAI. This fork does not have one, so it is removing that code: features the fork uses are being rewritten as MIT code first (budget alert emails, #186), and `enterprise/` and the `litellm-enterprise` dependency are removed after that. Until then, a checkout or release of this fork still installs `litellm-enterprise`; do not use the features it provides in production unless you hold your own BerriAI license
+Everything outside `enterprise/` is under the MIT license, the same as upstream. The `enterprise/` directory (the `litellm-enterprise` package) is under BerriAI's separate [Enterprise License](enterprise/LICENSE.md), which does not allow production use without a commercial agreement with BerriAI. This fork does not have one, so it is removing that code (#186). The one enterprise feature the fork relied on, budget alert emails, is MIT code since v3.1.1; removing `enterprise/` and the `litellm-enterprise` dependency comes next and will be a major release. Until then, a checkout or release of this fork still installs `litellm-enterprise`; do not use the features it provides in production unless you hold your own BerriAI license
 
 The fork removes upstream's premium-license checks from the MIT code, so features that live in MIT files run without a license key
 
@@ -31,11 +33,10 @@ Releases are git tags (`vX.Y.Z`) on this repository. The fork does not publish D
 ```bash
 git clone https://github.com/519lab/unlitelm.git
 cd unlitelm
-scripts/install.sh --ref v3.1.0 --dir ~/unlitelm-release --venv ~/.local/share/unlitelm-venv --dry-run
-scripts/install.sh --ref v3.1.0 --dir ~/unlitelm-release --venv ~/.local/share/unlitelm-venv
+scripts/install.sh --dir ~/unlitelm-release --venv ~/.local/share/unlitelm-venv
 ```
 
-Without `--ref` it installs the latest release. Running it again with a newer `--ref` upgrades the checkout and venv in place; it never restarts anything, so restart the services that use the venv afterwards. `scripts/install.sh --help` lists every option
+Without `--ref` it installs the latest release; pass `--ref vX.Y.Z` to pin one (the [releases page](https://github.com/519lab/unlitelm/releases) lists them). To upgrade, run it again with the same `--dir` and `--venv`, first with `--dry-run` to see which packages would change; `--dry-run` only previews an upgrade, so it refuses a directory that has no install yet. The installer never restarts anything, so restart the services that use the venv afterwards. `scripts/install.sh --help` lists every option
 
 ## Quick start
 
