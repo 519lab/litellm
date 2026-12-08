@@ -103,21 +103,21 @@ describe("KeyInfoHeader", () => {
     });
   });
 
-  describe("Create New Key button", () => {
+  describe("Create key button", () => {
     it("should show when onCreateNew is provided", () => {
       render(<KeyInfoHeader data={MOCK_DATA} onCreateNew={vi.fn()} />);
-      expect(screen.getByRole("button", { name: /create new key/i })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /create key/i })).toBeInTheDocument();
     });
 
     it("should hide when onCreateNew is not provided", () => {
       render(<KeyInfoHeader data={MOCK_DATA} />);
-      expect(screen.queryByRole("button", { name: /create new key/i })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /create key/i })).not.toBeInTheDocument();
     });
 
     it("should call onCreateNew when clicked", async () => {
       const onCreateNew = vi.fn();
       render(<KeyInfoHeader data={MOCK_DATA} onCreateNew={onCreateNew} />);
-      await userEvent.click(screen.getByRole("button", { name: /create new key/i }));
+      await userEvent.click(screen.getByRole("button", { name: /create key/i }));
       expect(onCreateNew).toHaveBeenCalledTimes(1);
     });
   });

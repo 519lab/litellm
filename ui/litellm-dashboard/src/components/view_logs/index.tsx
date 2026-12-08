@@ -19,6 +19,7 @@ import { LogFiltersPanel } from "./LogFiltersPanel";
 import { LogsToolbar, type ColumnToggle } from "./LogsToolbar";
 import { DataTable } from "./table";
 import { defaultTimeRange, timeRangeEndTime, type TimeRange } from "./timeRange";
+import { useFreshRowIds } from "./useFreshRowIds";
 import { AntDLoadingSpinner } from "../ui/AntDLoadingSpinner";
 
 const PAGE_SIZE = 50;
@@ -202,6 +203,23 @@ export default function SpendLogsTable({ accessToken, token, userRole, userID, p
 
   const { columnVisibility, setColumnVisible } = useLogColumnVisibility(deferredData);
 
+  const rowScope = JSON.stringify([
+    filters,
+    timeRange,
+    sortBy,
+    sortOrder,
+    currentPage,
+    searchTerm,
+    filterByCurrentUser,
+  ]);
+  const freshRowIds = useFreshRowIds({
+    ids: deferredData.map((row) => row.request_id),
+    scope: rowScope,
+    version: logsQuery.dataUpdatedAt,
+    settled: !isLogsLoading && !isStale,
+    live: isLiveTail && currentPage === 1,
+  });
+
   const columnToggles = useMemo<readonly ColumnToggle[]>(
     () =>
       columns.flatMap((column) => {
@@ -292,6 +310,8 @@ export default function SpendLogsTable({ accessToken, token, userRole, userID, p
                 onRowClick={handleRowClick}
                 isLoading={isLogsLoading}
                 columnVisibility={columnVisibility}
+                density="comfortable"
+                getRowClassName={(row) => (freshRowIds.has(row.request_id) ? "row-enter" : undefined)}
                 noDataMessage="No requests in this range"
                 noDataHint="Try widening the time range or clearing filters."
                 errorMessage={logsQuery.error ? "Could not load request logs." : null}

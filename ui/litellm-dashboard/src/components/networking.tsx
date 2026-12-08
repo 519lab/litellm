@@ -1599,6 +1599,20 @@ export const regenerateKeyCall = async (accessToken: string, keyToRegenerate: st
 let ModelListerrorShown = false;
 let errorTimer: NodeJS.Timeout | null = null;
 
+export interface ModelInfoFilters {
+  readonly provider?: string;
+  readonly accessGroup?: string;
+  readonly model?: string;
+  readonly directAccess?: boolean;
+}
+
+const appendModelInfoFilters = (params: URLSearchParams, filters: ModelInfoFilters): void => {
+  if (filters.provider) params.append("provider", filters.provider);
+  if (filters.accessGroup) params.append("accessGroup", filters.accessGroup);
+  if (filters.model) params.append("model", filters.model);
+  if (filters.directAccess) params.append("directAccess", "true");
+};
+
 export const modelInfoCall = async (
   accessToken: string,
   userID: string,
@@ -1610,6 +1624,7 @@ export const modelInfoCall = async (
   teamId?: string,
   sortBy?: string,
   sortOrder?: string,
+  filters: ModelInfoFilters = {},
 ) => {
   /**
    * Get all models on proxy
@@ -1635,6 +1650,7 @@ export const modelInfoCall = async (
     if (sortOrder && sortOrder.trim()) {
       params.append("sortOrder", sortOrder.trim());
     }
+    appendModelInfoFilters(params, filters);
     if (params.toString()) {
       url += `?${params.toString()}`;
     }

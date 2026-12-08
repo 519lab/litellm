@@ -6,9 +6,7 @@ Symbols pinned here:
   - ``verify_password``
   - ``migrate_passwords_to_scrypt_async``
   - ``_hash_token_if_needed``
-  - ``PrismaClient._is_sha256_hex`` (a nested helper inside
-    ``migrate_passwords_to_scrypt_async``; the pin list labels it under the
-    PrismaClient health cluster as a documentation artifact)
+  - ``wrap_legacy_sha256_hash``
 """
 
 from __future__ import annotations
@@ -26,6 +24,7 @@ from litellm.proxy.utils import (
     hash_token,
     migrate_passwords_to_scrypt_async,
     verify_password,
+    wrap_legacy_sha256_hash,
 )
 
 
@@ -89,13 +88,16 @@ def test_hash_password_error_for_non_string_raises() -> None:
 def test_verify_password_sha256_legacy_path() -> None:
     plaintext = "legacy-pass"
     sha = hashlib.sha256(plaintext.encode()).hexdigest()
+    wrapped = wrap_legacy_sha256_hash(sha)
     matrix = {
-        "correct": verify_password(plaintext, sha),
-        "wrong": verify_password("other", sha),
+        "bare_sha256": verify_password(plaintext, sha),
+        "correct": verify_password(plaintext, wrapped),
+        "wrong": verify_password("other", wrapped),
         "non_hex_short": verify_password(plaintext, "not-hex"),
         "empty_stored": verify_password(plaintext, ""),
     }
     assert matrix == {
+        "bare_sha256": False,
         "correct": True,
         "wrong": False,
         "non_hex_short": False,
@@ -133,9 +135,8 @@ def test_hash_token_if_needed_error_on_non_string() -> None:
 
 
 # ---------------------------------------------------------------------------
-# migrate_passwords_to_scrypt_async — pins behavior of the nested
-# ``_is_sha256_hex`` helper too: scrypt-prefixed and sha256-hex rows are
-# left alone, plaintext rows are upgraded in place.
+# migrate_passwords_to_scrypt_async: scrypt and scrypt-wrapped rows are left
+# alone, plaintext rows are hashed and legacy sha256 rows are wrapped in place.
 # ---------------------------------------------------------------------------
 
 
@@ -147,11 +148,10 @@ def _make_user(user_id: str, password) -> SimpleNamespace:
 async def test_migrate_passwords_skips_when_no_plaintext() -> None:
     pc = MagicMock()
     pc.db = MagicMock()
-    sha = hashlib.sha256(b"already-hashed").hexdigest()
     pc.db.litellm_usertable.find_many = AsyncMock(
         return_value=[
             _make_user("a", "scrypt:abc"),
-            _make_user("b", sha),
+            _make_user("b", "scrypt-sha256:abc"),
         ]
     )
     pc.db.litellm_usertable.update = AsyncMock()
@@ -164,7 +164,7 @@ async def test_migrate_passwords_skips_when_no_plaintext() -> None:
         "fetch_filter": pc.db.litellm_usertable.find_many.await_args.kwargs["where"],
     }
     assert outcome == {
-        "message": "No plaintext passwords found",
+        "message": "No passwords to migrate",
         "updates": 0,
         "find_called": 1,
         "fetch_filter": {"password": {"not": None}},
@@ -172,7 +172,7 @@ async def test_migrate_passwords_skips_when_no_plaintext() -> None:
 
 
 @pytest.mark.asyncio
-async def test_migrate_passwords_upgrades_only_plaintext_rows() -> None:
+async def test_migrate_passwords_hashes_plaintext_and_wraps_legacy_sha256_rows() -> None:
     pc = MagicMock()
     pc.db = MagicMock()
     users: List[SimpleNamespace] = [
@@ -194,21 +194,27 @@ async def test_migrate_passwords_upgrades_only_plaintext_rows() -> None:
         call.kwargs["where"]["user_id"]
         for call in pc.db.litellm_usertable.update.await_args_list
     )
-    new_password_prefixes = sorted(
-        call.kwargs["data"]["password"][:7]
+    written = {
+        call.kwargs["where"]["user_id"]: call.kwargs["data"]["password"]
         for call in pc.db.litellm_usertable.update.await_args_list
-    )
+    }
     outcome = {
         "message": result,
         "update_count": pc.db.litellm_usertable.update.await_count,
         "updated_ids": updated_user_ids,
-        "all_scrypt_prefixed": new_password_prefixes,
+        "plaintext_verifies": verify_password("plain-1", written["plaintext-user-1"]),
+        "legacy_prefix": written["sha-user"].split(":", 1)[0],
+        "legacy_verifies": verify_password("alreadyhashed", written["sha-user"]),
+        "legacy_hex_at_rest": hashlib.sha256(b"alreadyhashed").hexdigest() in written["sha-user"],
     }
     assert outcome == {
-        "message": "Migrated 2 plaintext passwords to scrypt",
-        "update_count": 2,
-        "updated_ids": ["plaintext-user-1", "plaintext-user-2"],
-        "all_scrypt_prefixed": ["scrypt:", "scrypt:"],
+        "message": "Migrated 3 passwords to scrypt",
+        "update_count": 3,
+        "updated_ids": ["plaintext-user-1", "plaintext-user-2", "sha-user"],
+        "plaintext_verifies": True,
+        "legacy_prefix": "scrypt-sha256",
+        "legacy_verifies": True,
+        "legacy_hex_at_rest": False,
     }
 
 

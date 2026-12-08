@@ -11,6 +11,7 @@ import { formatNumberWithCommas } from "@/utils/dataUtils";
 import GuardrailViewer from "../GuardrailViewer/GuardrailViewer";
 import EvalViewer from "../EvalViewer/EvalViewer";
 import { CostBreakdownViewer } from "../CostBreakdownViewer";
+import { LogSummaryTiles } from "./LogSummaryTiles";
 import { ConfigInfoMessage } from "../ConfigInfoMessage";
 import { VectorStoreViewer } from "../VectorStoreViewer";
 import { TruncatedValue } from "./TruncatedValue";
@@ -89,6 +90,8 @@ export function LogDetailContent({ logEntry, isLoadingDetails = false, accessTok
     <div className="px-6 pt-6">
       {hasError && errorInfo && <ErrorAlert errorInfo={errorInfo} />}
 
+      <LogSummaryTiles logEntry={logEntry} />
+
       {logEntry.request_tags && Object.keys(logEntry.request_tags).length > 0 && (
         <TagsSection tags={logEntry.request_tags} />
       )}
@@ -162,6 +165,7 @@ export function LogDetailContent({ logEntry, isLoadingDetails = false, accessTok
               user: logEntry.user,
               model: logEntry.model,
               startTime: logEntry.startTime,
+              endTime: logEntry.endTime,
               metadata: logEntry.metadata,
             }}
           />
@@ -288,7 +292,7 @@ function MetricsSection({ logEntry, metadata }: { logEntry: LogEntry; metadata: 
         ]
       : [
           {
-            label: "Tokens",
+            label: "Token breakdown",
             value: (
               <TokenFlow
                 prompt={logEntry.prompt_tokens}
@@ -298,11 +302,6 @@ function MetricsSection({ logEntry, metadata }: { logEntry: LogEntry; metadata: 
             ),
           },
         ]),
-    ...((logEntry.spend ?? 0) > 0 ? [{ label: "Cost", value: `$${formatNumberWithCommas(logEntry.spend, 8)}` }] : []),
-    {
-      label: "Duration",
-      value: `${logEntry.request_duration_ms != null ? (logEntry.request_duration_ms / 1000).toFixed(3) : "-"} s`,
-    },
     ...(ttftMs != null && ttftMs > 0
       ? [{ label: "Time to First Token", value: `${(ttftMs / 1000).toFixed(3)} s` }]
       : []),

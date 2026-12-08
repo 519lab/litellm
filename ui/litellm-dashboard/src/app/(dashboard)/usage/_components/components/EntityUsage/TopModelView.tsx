@@ -4,6 +4,7 @@ import { Segmented } from "antd";
 import { useState } from "react";
 import { formatNumberWithCommas } from "@/utils/dataUtils";
 import { DataTable } from "@/components/view_logs/table";
+import { type ViewMode, ViewModeTabs } from "@/components/UsagePage/components/ViewModeTabs";
 
 type TopModel = {
   key: string;
@@ -20,7 +21,7 @@ interface TopModelViewProps {
 }
 
 export default function TopModelView({ topModels, topModelsLimit, setTopModelsLimit }: TopModelViewProps) {
-  const [modelViewMode, setModelViewMode] = useState<"chart" | "table">("table");
+  const [modelViewMode, setModelViewMode] = useState<ViewMode>("table");
 
   const columns = [
     {
@@ -38,13 +39,13 @@ export default function TopModelView({ topModels, topModelsLimit, setTopModelsLi
       header: "Successful",
       accessorKey: "successful_requests",
       meta: { numeric: true },
-      cell: (info: any) => <span className="text-green-600">{info.getValue()?.toLocaleString() || 0}</span>,
+      cell: (info: any) => <span className="text-ok">{info.getValue()?.toLocaleString() || 0}</span>,
     },
     {
       header: "Failed",
       accessorKey: "failed_requests",
       meta: { numeric: true },
-      cell: (info: any) => <span className="text-red-600">{info.getValue()?.toLocaleString() || 0}</span>,
+      cell: (info: any) => <span className="text-err">{info.getValue()?.toLocaleString() || 0}</span>,
     },
     {
       header: "Tokens",
@@ -68,20 +69,7 @@ export default function TopModelView({ topModels, topModelsLimit, setTopModelsLi
           value={topModelsLimit}
           onChange={(value) => setTopModelsLimit(value as number)}
         />
-        <div className="flex space-x-2">
-          <button
-            onClick={() => setModelViewMode("table")}
-            className={`px-3 py-1 text-sm rounded-md ${modelViewMode === "table" ? "bg-blue-100 text-blue-700" : "bg-gray-100 text-gray-700"}`}
-          >
-            Table View
-          </button>
-          <button
-            onClick={() => setModelViewMode("chart")}
-            className={`px-3 py-1 text-sm rounded-md ${modelViewMode === "chart" ? "bg-blue-100 text-blue-700" : "bg-gray-100 text-gray-700"}`}
-          >
-            Chart View
-          </button>
-        </div>
+        <ViewModeTabs value={modelViewMode} onChange={setModelViewMode} />
       </div>
       {modelViewMode === "chart" ? (
         <div className="relative max-h-[600px] overflow-y-auto">
@@ -91,7 +79,7 @@ export default function TopModelView({ topModels, topModelsLimit, setTopModelsLi
             data={processedTopModels}
             index="key"
             categories={["spend"]}
-            colors={["cyan"]}
+            colors={["var(--chart-1)"]}
             valueFormatter={(value) => `$${formatNumberWithCommas(value, 2)}`}
             layout="vertical"
             yAxisWidth={200}
@@ -100,7 +88,7 @@ export default function TopModelView({ topModels, topModelsLimit, setTopModelsLi
           />
         </div>
       ) : (
-        <div className="border rounded-lg overflow-hidden max-h-[600px] overflow-y-auto">
+        <div className="border border-border rounded-lg overflow-hidden max-h-[600px] overflow-y-auto">
           <DataTable columns={columns} data={processedTopModels} isLoading={false} />
         </div>
       )}

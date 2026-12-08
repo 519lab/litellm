@@ -4698,3 +4698,24 @@ async def test_skip_user_budget_on_team_key_flag_restores_old_behavior():
             request=MagicMock(spec=Request),
         )
     assert result is True
+
+
+@pytest.mark.parametrize(
+    "model, pattern, expected",
+    [
+        ("bedrock/us.amazon.nova-micro-v1:0", "bedrock/*", True),
+        ("bedrock/us.amazon.nova-micro-v1:0", "bedrock/us.*", True),
+        ("bedrockzzzz/us.amazon.nova-micro-v1:0", "bedrock/*", False),
+        ("bedrock/usXamazon", "bedrock/us.*", False),
+        ("openai/gpt-5.1", "openai/(gpt|o)*", False),
+        ("openai/(gpt|o)-mini", "openai/(gpt|o)*", True),
+        ("openai/gpt-5.1", "openai/[a-z]*", False),
+        ("anything", "*", True),
+        ("openai/gpt-5.1", "openai/gpt-5.1", False),
+    ],
+)
+def test_is_model_allowed_by_pattern_treats_everything_but_star_literally(model, pattern, expected):
+    from litellm.proxy.auth.auth_checks import is_model_allowed_by_pattern
+
+    assert is_model_allowed_by_pattern(model=model, allowed_model_pattern=pattern) is expected
+

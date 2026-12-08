@@ -4,7 +4,7 @@ import hashlib
 
 import pytest
 
-from litellm.proxy.utils import hash_password, verify_password
+from litellm.proxy.utils import hash_password, verify_password, wrap_legacy_sha256_hash
 
 
 class TestHashPassword:
@@ -45,10 +45,19 @@ class TestVerifyPassword:
 
 
 class TestVerifyPasswordFallbacks:
-    def test_sha256_fallback(self):
+    def test_bare_sha256_hash_is_rejected(self):
         stored = hashlib.sha256("oldpass".encode()).hexdigest()
+        assert verify_password("oldpass", stored) is False
+
+    def test_wrapped_legacy_sha256_hash_verifies_the_original_password(self):
+        stored = wrap_legacy_sha256_hash(hashlib.sha256("oldpass".encode()).hexdigest())
+        assert stored.startswith("scrypt-sha256:")
         assert verify_password("oldpass", stored) is True
         assert verify_password("wrong", stored) is False
+
+    def test_wrapped_hash_is_not_accepted_as_plain_scrypt(self):
+        stored = wrap_legacy_sha256_hash(hashlib.sha256("oldpass".encode()).hexdigest())
+        assert verify_password("oldpass", "scrypt:" + stored.removeprefix("scrypt-sha256:")) is False
 
     def test_no_plaintext_fallback(self):
         # Plaintext fallback removed to prevent pass-the-hash attacks
@@ -67,3 +76,4 @@ class TestVerifyPasswordFallbacks:
 
     def test_scrypt_invalid_base64_rejected(self):
         assert verify_password("test", "scrypt:not-valid-base64!!!") is False
+

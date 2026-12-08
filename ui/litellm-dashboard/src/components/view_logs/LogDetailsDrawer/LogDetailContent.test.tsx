@@ -5,7 +5,11 @@ import { LogDetailContent } from "./LogDetailContent";
 import type { LogEntry } from "../columns";
 
 vi.mock("../GuardrailViewer/GuardrailViewer", () => ({
-  default: ({ data }: { data: unknown }) => <div data-testid="guardrail-viewer">{JSON.stringify(data)}</div>,
+  default: ({ data, logEntry }: { data: unknown; logEntry?: { endTime?: string } }) => (
+    <div data-testid="guardrail-viewer" data-end-time={logEntry?.endTime}>
+      {JSON.stringify(data)}
+    </div>
+  ),
 }));
 
 const createLogEntry = (overrides: Partial<LogEntry> = {}): LogEntry =>
@@ -113,39 +117,59 @@ describe("LogDetailContent", () => {
     expect(screen.getAllByText("$0.00200000").length).toBeGreaterThanOrEqual(1);
   });
 
-  it("hides the Cost metric and the Cost Breakdown when spend is zero", () => {
+  it("shows no cost figure and no Cost Breakdown when spend is zero", () => {
     render(<LogDetailContent logEntry={createLogEntry({ spend: 0, metadata: { status: "success" } })} />);
 
     expect(screen.getByText("Metrics")).toBeInTheDocument();
-    expect(screen.queryByText("Cost")).not.toBeInTheDocument();
+    expect(screen.getByText("Request cost").nextElementSibling).toHaveTextContent("-");
     expect(screen.queryByText("Cost Breakdown")).not.toBeInTheDocument();
     expect(screen.queryByText(/\$0\.00000000/)).not.toBeInTheDocument();
   });
 
-  it("hides the Cost metric and the Cost Breakdown when spend is missing", () => {
+  it("shows no cost figure and no Cost Breakdown when spend is missing", () => {
     render(
       <LogDetailContent
         logEntry={createLogEntry({ spend: undefined as unknown as number, metadata: { status: "success" } })}
       />,
     );
 
-    expect(screen.queryByText("Cost")).not.toBeInTheDocument();
+    expect(screen.getByText("Request cost").nextElementSibling).toHaveTextContent("-");
     expect(screen.queryByText("Cost Breakdown")).not.toBeInTheDocument();
   });
 
-  it("shows the Cost metric and the Cost Breakdown when spend is nonzero", () => {
+  it("leads with the request cost, duration and tokens, and keeps them out of the Metrics card", () => {
+    render(
+      <LogDetailContent
+        logEntry={createLogEntry({
+          spend: 0.002,
+          request_duration_ms: 12_500,
+          total_tokens: 34_576,
+          metadata: { status: "success" },
+        })}
+      />,
+    );
+
+    expect(screen.getByText("Request cost").nextElementSibling).toHaveTextContent("$0.00200000");
+    expect(screen.getByText("Duration").nextElementSibling).toHaveTextContent("12.500 s");
+    expect(screen.getByText("Duration").nextElementSibling).toHaveClass("text-err");
+    expect(screen.getByText("Tokens").nextElementSibling).toHaveTextContent("34,576");
+    const metrics = screen.getByText("Metrics").closest("section");
+    expect(metrics).not.toHaveTextContent("Duration");
+    expect(metrics).not.toHaveTextContent("Cost");
+  });
+
+  it("shows the Cost Breakdown when spend is nonzero", () => {
     render(<LogDetailContent logEntry={createLogEntry({ spend: 0.002, metadata: { status: "success" } })} />);
 
-    expect(screen.getByText("Cost")).toBeInTheDocument();
     expect(screen.getByText("Cost Breakdown")).toBeInTheDocument();
   });
 
   it("renders the Metrics card as a definition list", () => {
     render(<LogDetailContent logEntry={createLogEntry()} />);
 
-    const duration = screen.getByText("Duration");
-    expect(duration.tagName).toBe("DT");
-    expect(duration.closest("dl")).not.toBeNull();
+    const retries = screen.getByText("Retries");
+    expect(retries.tagName).toBe("DT");
+    expect(retries.closest("dl")).not.toBeNull();
   });
 
   it("should show Input Tokens and Output Tokens for anthropic_messages when uncached text_tokens exist", () => {
@@ -324,6 +348,7 @@ describe("LogDetailContent", () => {
 
     expect(screen.getByText("PII Filter")).toBeInTheDocument();
     expect(screen.getByText("2 masked")).toBeInTheDocument();
+    expect(screen.getByTestId("guardrail-viewer")).toHaveAttribute("data-end-time", "2025-11-14T00:00:01Z");
   });
 
   it("should display cache hit information when cache_hit is true", () => {

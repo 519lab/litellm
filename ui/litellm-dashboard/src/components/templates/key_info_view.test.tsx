@@ -1,14 +1,10 @@
 import useAuthorized from "@/app/(dashboard)/hooks/useAuthorized";
-import { useProjects } from "@/app/(dashboard)/hooks/projects/useProjects";
 import useTeams from "@/app/(dashboard)/hooks/useTeams";
 import { renderWithProviders } from "../../../tests/test-utils";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { useResetKeySpend } from "@/app/(dashboard)/hooks/keys/useResetKeySpend";
-import { KeyResponse, Team } from "../key_team_helpers/key_list";
-import { keyDeleteCall, keyUpdateCall } from "../networking";
-import { QueryClient } from "@tanstack/react-query";
+import { Team } from "../key_team_helpers/key_list";
 import KeyInfoView from "./key_info_view";
 
 const editViewMocks = vi.hoisted(() => ({
@@ -56,6 +52,7 @@ vi.mock("@/utils/dataUtils", () => ({
     return value.toFixed(decimals ?? 2);
   }),
 }));
+import { MOCK_KEY_DATA, baseUseAuthorizedMock } from "./key_info/keyInfoViewTestFixtures";
 
 describe("KeyInfoView", () => {
   beforeEach(() => {
@@ -64,88 +61,6 @@ describe("KeyInfoView", () => {
       setTeams: vi.fn(),
     });
   });
-  const MOCK_KEY_DATA: KeyResponse = {
-    token: "test-token-123",
-    token_id: "test-token-123",
-    key_name: "sk-...TUuw",
-    key_alias: "asdasdas",
-    spend: 0,
-    max_budget: 0,
-    expires: "null",
-    models: [],
-    aliases: {},
-    config: {},
-    user_id: "default_user_id",
-    team_id: null,
-    project_id: null,
-    max_parallel_requests: 10,
-    metadata: {
-      logging: [],
-      tags: ["test-tag"],
-    },
-    tpm_limit: 10,
-    rpm_limit: 10,
-    duration: "30d",
-    budget_duration: "30d",
-    budget_reset_at: "never",
-    allowed_cache_controls: [],
-    allowed_routes: [],
-    permissions: {},
-    model_spend: {},
-    model_max_budget: {},
-    soft_budget_cooldown: false,
-    blocked: false,
-    litellm_budget_table: {},
-    organization_id: null,
-    created_at: "2025-10-29T01:26:41.613000Z",
-    updated_at: "2025-10-29T01:47:33.980000Z",
-    team_spend: 100,
-    team_alias: "",
-    team_tpm_limit: 100,
-    team_rpm_limit: 100,
-    team_max_budget: 100,
-    team_models: [],
-    team_blocked: false,
-    soft_budget: 200,
-    team_model_aliases: {},
-    team_member_spend: 0,
-    team_metadata: {},
-    end_user_id: "default_user_id",
-    end_user_tpm_limit: 10,
-    end_user_rpm_limit: 10,
-    end_user_max_budget: 0,
-    last_refreshed_at: Date.now(),
-    api_key: "sk-...TUuw",
-    user_role: "user",
-    rpm_limit_per_model: {},
-    tpm_limit_per_model: {},
-    user_tpm_limit: 10,
-    user_rpm_limit: 10,
-    user_email: "test@example.com",
-    object_permission: {
-      object_permission_id: "067002ed-3b01-4bb3-b942-cefa400f0049",
-      mcp_servers: [],
-      mcp_access_groups: [],
-      mcp_tool_permissions: {},
-      vector_stores: [],
-    },
-    auto_rotate: false,
-    rotation_interval: undefined,
-    last_rotation_at: undefined,
-    key_rotation_at: undefined,
-  };
-
-  // Base mock for useAuthorized hook
-  const baseUseAuthorizedMock = {
-    accessToken: "test-token",
-    userId: "test-user",
-    userRole: "admin",
-    premiumUser: true,
-    token: "test-token",
-    userEmail: null,
-    disabledPersonalKeyCreation: null,
-    showSSOBanner: false,
-  };
 
   it("should render tags", async () => {
     vi.mocked(useAuthorized).mockReturnValue(baseUseAuthorizedMock);
@@ -391,6 +306,34 @@ describe("KeyInfoView", () => {
     expect(onCloseMock).toHaveBeenCalledTimes(1);
   });
 
+  it("opens on the Overview tab and shows the Settings panel only after its tab is clicked", async () => {
+    vi.mocked(useAuthorized).mockReturnValue(baseUseAuthorizedMock);
+    renderWithProviders(
+      <KeyInfoView
+        keyData={MOCK_KEY_DATA}
+        onClose={() => {}}
+        keyId="test-key-id"
+        onKeyDataUpdate={() => {}}
+        teams={[]}
+      />,
+    );
+
+    const overviewTab = await screen.findByRole("tab", { name: "Overview" });
+    const settingsTab = screen.getByRole("tab", { name: "Settings" });
+    expect(overviewTab).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByText("Key Settings")).not.toBeVisible();
+    expect(screen.getByText("Rate Limits", { selector: "p.text-muted-foreground" })).toBeVisible();
+
+    await userEvent.click(settingsTab);
+
+    expect(settingsTab).toHaveAttribute("aria-selected", "true");
+    expect(overviewTab).toHaveAttribute("aria-selected", "false");
+    expect(screen.getByText("Key Settings")).toBeVisible();
+    await waitFor(() =>
+      expect(screen.getByText("Rate Limits", { selector: "p.text-muted-foreground" })).not.toBeVisible(),
+    );
+  });
+
   describe("'Edit Settings' button visibility in the Settings tab", () => {
     const renderAndOpenSettingsTab = async (keyData = MOCK_KEY_DATA) => {
       renderWithProviders(
@@ -534,6 +477,9 @@ describe("KeyInfoView", () => {
     await waitFor(() => {
       expect(screen.getByText("Policies")).toBeInTheDocument();
     });
+    expect(await screen.findByText("guardrail-2")).toBeInTheDocument();
+    expect(screen.getByText("Resolved Guardrails:")).toBeInTheDocument();
+    expect(screen.queryByText("Loading guardrails...")).not.toBeInTheDocument();
   });
 
   it("should display no key found message when keyData is undefined", async () => {
@@ -551,275 +497,6 @@ describe("KeyInfoView", () => {
 
     await waitFor(() => {
       expect(screen.getByText("Key not found")).toBeInTheDocument();
-    });
-  });
-
-  describe("Reset Spend button visibility", () => {
-    it("should show Reset Spend button for proxy admin", async () => {
-      vi.mocked(useTeams).mockReturnValue({ teams: [], setTeams: vi.fn() });
-      vi.mocked(useAuthorized).mockReturnValue({
-        ...baseUseAuthorizedMock,
-        userId: "proxy-admin-user",
-        userRole: "proxy_admin",
-      });
-
-      renderWithProviders(
-        <KeyInfoView
-          keyData={MOCK_KEY_DATA}
-          onClose={() => {}}
-          keyId={"test-key-id"}
-          onKeyDataUpdate={() => {}}
-          teams={[]}
-        />,
-      );
-
-      await waitFor(() => {
-        expect(screen.getByRole("button", { name: /reset spend/i })).toBeInTheDocument();
-      });
-    });
-
-    it("should show Reset Spend button for team admin of key's team", async () => {
-      const teamId = "test-team-id";
-      const teamAdminUserId = "team-admin-user";
-      const mockTeam: Team = {
-        team_id: teamId,
-        team_alias: "Test Team",
-        models: [],
-        max_budget: null,
-        budget_duration: null,
-        tpm_limit: null,
-        rpm_limit: null,
-        organization_id: "org-1",
-        created_at: "2025-01-01T00:00:00Z",
-        keys: [],
-        members_with_roles: [{ user_id: teamAdminUserId, role: "admin" }],
-        spend: 0,
-      };
-
-      vi.mocked(useTeams).mockReturnValue({ teams: [mockTeam], setTeams: vi.fn() });
-      vi.mocked(useAuthorized).mockReturnValue({
-        ...baseUseAuthorizedMock,
-        userId: teamAdminUserId,
-        userRole: "user",
-      });
-
-      const keyData = { ...MOCK_KEY_DATA, team_id: teamId, user_id: "other-user-id" };
-      renderWithProviders(
-        <KeyInfoView
-          keyData={keyData}
-          onClose={() => {}}
-          keyId={"test-key-id"}
-          onKeyDataUpdate={() => {}}
-          teams={[]}
-        />,
-      );
-
-      await waitFor(() => {
-        expect(screen.getByRole("button", { name: /reset spend/i })).toBeInTheDocument();
-      });
-    });
-
-    it("should not show Reset Spend button for regular key owner", async () => {
-      vi.mocked(useTeams).mockReturnValue({ teams: [], setTeams: vi.fn() });
-      vi.mocked(useAuthorized).mockReturnValue({
-        ...baseUseAuthorizedMock,
-        userId: "owner-user-id",
-        userRole: "user",
-      });
-
-      const keyData = { ...MOCK_KEY_DATA, user_id: "owner-user-id" };
-      renderWithProviders(
-        <KeyInfoView
-          keyData={keyData}
-          onClose={() => {}}
-          keyId={"test-key-id"}
-          onKeyDataUpdate={() => {}}
-          teams={[]}
-        />,
-      );
-
-      await waitFor(() => {
-        expect(screen.queryByRole("button", { name: /reset spend/i })).not.toBeInTheDocument();
-      });
-    });
-  });
-
-  describe("Reset Spend modal flow", () => {
-    it("should open confirmation modal when Reset Spend is clicked", async () => {
-      vi.mocked(useTeams).mockReturnValue({ teams: [], setTeams: vi.fn() });
-      vi.mocked(useAuthorized).mockReturnValue({
-        ...baseUseAuthorizedMock,
-        userId: "proxy-admin-user",
-        userRole: "proxy_admin",
-      });
-
-      renderWithProviders(
-        <KeyInfoView
-          keyData={MOCK_KEY_DATA}
-          onClose={() => {}}
-          keyId={"test-key-id"}
-          onKeyDataUpdate={() => {}}
-          teams={[]}
-        />,
-      );
-
-      await waitFor(() => {
-        expect(screen.getByRole("button", { name: /reset spend/i })).toBeInTheDocument();
-      });
-
-      await userEvent.click(screen.getByRole("button", { name: /reset spend/i }));
-
-      await waitFor(() => {
-        expect(screen.getByText("Reset Key Spend")).toBeInTheDocument();
-        expect(screen.getByRole("button", { name: /^reset$/i })).toBeInTheDocument();
-      });
-    });
-
-    it("should call mutate with token on confirm", async () => {
-      vi.mocked(useTeams).mockReturnValue({ teams: [], setTeams: vi.fn() });
-      vi.mocked(useAuthorized).mockReturnValue({
-        ...baseUseAuthorizedMock,
-        userId: "proxy-admin-user",
-        userRole: "proxy_admin",
-      });
-
-      const keyDataWithSpend = { ...MOCK_KEY_DATA, spend: 5.0 };
-      renderWithProviders(
-        <KeyInfoView
-          keyData={keyDataWithSpend}
-          onClose={() => {}}
-          keyId={"test-key-id"}
-          onKeyDataUpdate={() => {}}
-          teams={[]}
-        />,
-      );
-
-      await waitFor(() => {
-        expect(screen.getByRole("button", { name: /reset spend/i })).toBeInTheDocument();
-      });
-
-      await userEvent.click(screen.getByRole("button", { name: /reset spend/i }));
-
-      await waitFor(() => {
-        expect(screen.getByText("Reset Key Spend")).toBeInTheDocument();
-      });
-
-      // Click the confirm button in the modal
-      await userEvent.click(screen.getByRole("button", { name: /^reset$/i }));
-
-      await waitFor(() => {
-        expect(mockResetKeySpendMutate).toHaveBeenCalledWith(
-          MOCK_KEY_DATA.token,
-          expect.objectContaining({ onSuccess: expect.any(Function), onError: expect.any(Function) }),
-        );
-      });
-    });
-  });
-
-  describe("premium metadata payload normalization", () => {
-    const enterEditMode = async (keyData: KeyResponse) => {
-      vi.mocked(useAuthorized).mockReturnValue({
-        ...baseUseAuthorizedMock,
-        userId: "proxy-admin-user",
-        userRole: "proxy_admin",
-      });
-      renderWithProviders(
-        <KeyInfoView keyData={keyData} onClose={() => {}} keyId="test-key-id" onKeyDataUpdate={() => {}} teams={[]} />,
-      );
-      await userEvent.click(screen.getByRole("tab", { name: /settings/i }));
-      await userEvent.click(screen.getByRole("button", { name: /edit settings/i }));
-      await waitFor(() => expect(editViewMocks.onSubmit).toBeDefined());
-    };
-
-    beforeEach(() => {
-      editViewMocks.onSubmit = undefined;
-      vi.mocked(keyUpdateCall).mockClear();
-      vi.mocked(keyUpdateCall).mockResolvedValue({});
-    });
-
-    it("should drop an empty policies field when the key previously had no policies", async () => {
-      // Reproduces the real bug: after a successful /key/update, the response echoes
-      // top-level `policies: []` into client state. Without stripping, the next save
-      // resends `[]` and trips the premium gate in prepare_metadata_fields.
-      const keyData: KeyResponse = {
-        ...MOCK_KEY_DATA,
-        user_id: "proxy-admin-user",
-        metadata: {},
-        policies: [],
-      } as KeyResponse;
-
-      await enterEditMode(keyData);
-      await editViewMocks.onSubmit!({ key: keyData.token, token: keyData.token, policies: [] });
-
-      expect(keyUpdateCall).toHaveBeenCalledWith(
-        expect.anything(),
-        expect.not.objectContaining({ policies: expect.anything() }),
-      );
-    });
-
-    it("should keep an empty policies field when the key previously had policies set", async () => {
-      // Premium users must still be able to clear existing policies by sending `[]`.
-      const keyData: KeyResponse = {
-        ...MOCK_KEY_DATA,
-        user_id: "proxy-admin-user",
-        metadata: { policies: ["existing-policy"] },
-        policies: ["existing-policy"],
-      } as KeyResponse;
-
-      await enterEditMode(keyData);
-      await editViewMocks.onSubmit!({ key: keyData.token, token: keyData.token, policies: [] });
-
-      expect(keyUpdateCall).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ policies: [] }));
-    });
-
-    it("should keep an empty policies field when the previous value lives only at the top level of keyData", async () => {
-      // Defensive: some premium fields may be present at the top level but not
-      // mirrored into metadata. A genuine clear must still be forwarded.
-      const keyData: KeyResponse = {
-        ...MOCK_KEY_DATA,
-        user_id: "proxy-admin-user",
-        metadata: {},
-        policies: ["existing-policy"],
-      } as KeyResponse;
-
-      await enterEditMode(keyData);
-      await editViewMocks.onSubmit!({ key: keyData.token, token: keyData.token, policies: [] });
-
-      expect(keyUpdateCall).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ policies: [] }));
-    });
-  });
-
-  describe("delete flow", () => {
-    it("invalidates the keys list query after a successful delete so active filters survive (LIT-4080)", async () => {
-      const invalidateSpy = vi.spyOn(QueryClient.prototype, "invalidateQueries");
-      vi.mocked(useAuthorized).mockReturnValue({
-        ...baseUseAuthorizedMock,
-        userId: "proxy-admin-user",
-        userRole: "proxy_admin",
-      });
-
-      renderWithProviders(
-        <KeyInfoView
-          keyData={MOCK_KEY_DATA}
-          onClose={() => {}}
-          keyId="test-key-id"
-          onKeyDataUpdate={() => {}}
-          teams={[]}
-        />,
-      );
-
-      await userEvent.click(await screen.findByRole("button", { name: /delete key/i }));
-
-      const confirmInput = await screen.findByPlaceholderText(MOCK_KEY_DATA.key_alias);
-      await userEvent.type(confirmInput, MOCK_KEY_DATA.key_alias);
-      await userEvent.click(screen.getByRole("button", { name: /^delete$/i }));
-
-      await waitFor(() => {
-        expect(keyDeleteCall).toHaveBeenCalledWith("test-token", MOCK_KEY_DATA.token);
-        expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["keys", "list"] });
-      });
-
-      invalidateSpy.mockRestore();
     });
   });
 });

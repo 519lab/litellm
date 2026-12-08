@@ -5,7 +5,7 @@
 
 import { describe, it, expect } from "vitest";
 import { getAvailablePages } from "./page_utils";
-import { menuGroups } from "./leftnav";
+import { menuGroups } from "./SidebarNav/navConfig";
 import { pageDescriptions } from "./page_metadata";
 import { internalUserRoles } from "@/utils/roles";
 

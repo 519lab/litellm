@@ -26,6 +26,13 @@ declare module "@tanstack/react-table" {
 
 const SKELETON_ROW_COUNT = 6;
 
+export type RowDensity = "compact" | "comfortable";
+
+const ROW_DENSITY: Record<RowDensity, { row: string; cell: string }> = {
+  compact: { row: "h-8", cell: "py-0.5 max-h-8" },
+  comfortable: { row: "h-10", cell: "py-1 max-h-10" },
+};
+
 interface DataTableProps<TData, TValue> {
   data: TData[];
   columns: ColumnDef<TData, TValue>[];
@@ -43,6 +50,8 @@ interface DataTableProps<TData, TValue> {
   columnVisibility?: VisibilityState;
   /** Enable client-side column sorting (defaults to false to avoid conflicts with server-side sorting) */
   enableSorting?: boolean;
+  density?: RowDensity;
+  getRowClassName?: (row: TData) => string | undefined;
 }
 
 export function DataTable<TData, TValue>({
@@ -60,6 +69,8 @@ export function DataTable<TData, TValue>({
   onRetry,
   columnVisibility,
   enableSorting = false,
+  density = "compact",
+  getRowClassName,
 }: DataTableProps<TData, TValue>) {
   const supportsExpansion = !!renderSubComponent && !!getRowCanExpand;
   const hasExplicitColumnSizes = columns.some((column) => column.size !== undefined);
@@ -134,11 +145,14 @@ export function DataTable<TData, TValue>({
     }
     return table.getRowModel().rows.map((row) => (
       <Fragment key={row.id}>
-        <TableRow className={`h-8 ${onRowClick ? "cursor-pointer" : ""}`} onClick={() => onRowClick?.(row.original)}>
+        <TableRow
+          className={`${ROW_DENSITY[density].row} ${onRowClick ? "cursor-pointer" : ""} ${getRowClassName?.(row.original) ?? ""}`}
+          onClick={() => onRowClick?.(row.original)}
+        >
           {row.getVisibleCells().map((cell) => (
             <TableCell
               key={cell.id}
-              className={`py-0.5 max-h-8 overflow-hidden text-ellipsis whitespace-nowrap first:pl-4 last:pr-4 ${
+              className={`${ROW_DENSITY[density].cell} overflow-hidden text-ellipsis whitespace-nowrap first:pl-4 last:pr-4 ${
                 cell.column.columnDef.meta?.numeric ? "text-right tabular-nums" : ""
               }`}
               style={hasExplicitColumnSizes ? { width: cell.column.getSize() } : undefined}

@@ -4475,6 +4475,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/global/activity/live": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Live Activity
+         * @description Proxy-wide request rate over a trailing window, read from spend logs.
+         *
+         *     The window ends `lag_seconds` before now, because spend logs are written in batches every
+         *     `proxy_batch_write_at` seconds. Returns `available: false` when spend logs are disabled or
+         *     no database is connected.
+         */
+        get: operations["get_live_activity_global_activity_live_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/global/activity/model": {
         parameters: {
             query?: never;
@@ -18905,6 +18929,14 @@ export interface paths {
          *         modelId: Return a single deployment by LiteLLM model id.
          *         teamId: Filter to models with direct access or team membership for this team id.
          *         sortBy / sortOrder: Sort by model_name, created_at, updated_at, costs, or status.
+         *         provider: Filter to deployments routed to this provider.
+         *         accessGroup: Filter to deployments in this model access group.
+         *         directAccess: Only deployments the caller can use without a team. Needs
+         *             include_team_models=true, which is what marks a deployment's direct access.
+         *
+         *     The response's `provider_counts` maps each provider to its number of deployments
+         *     after every filter except `provider`, so a client can label provider filters, and
+         *     each row's `provider` is the one it is counted under.
          *
          *     Example request:
          *     ```
@@ -18918,6 +18950,7 @@ export interface paths {
          *         "data": [
          *             {
          *                 "model_name": "gpt-4",
+         *                 "provider": "openai",
          *                 "litellm_params": {"model": "openai/gpt-4.1"},
          *                 "model_info": {
          *                     "id": "abc123",
@@ -18930,7 +18963,8 @@ export interface paths {
          *         "total_count": 1,
          *         "current_page": 1,
          *         "total_pages": 1,
-         *         "size": 50
+         *         "size": 50,
+         *         "provider_counts": {"openai": 1}
          *     }
          *     ```
          */
@@ -27292,6 +27326,39 @@ export interface components {
          * @enum {string}
          */
         LitellmUserRoles: "proxy_admin" | "proxy_admin_viewer" | "org_admin" | "internal_user" | "internal_user_viewer" | "team" | "customer";
+        /** LiveActivityBucket */
+        LiveActivityBucket: {
+            /** Failures */
+            failures: number;
+            /** Requests */
+            requests: number;
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+        };
+        /** LiveActivityResponse */
+        LiveActivityResponse: {
+            /** Available */
+            available: boolean;
+            /** Bucket Seconds */
+            bucket_seconds: number;
+            /** Buckets */
+            buckets: components["schemas"]["LiveActivityBucket"][];
+            /** Error Rate */
+            error_rate: number;
+            /** Failures */
+            failures: number;
+            /** Lag Seconds */
+            lag_seconds: number;
+            /** Requests */
+            requests: number;
+            /** Requests Per Second */
+            requests_per_second: number;
+            /** Window Seconds */
+            window_seconds: number;
+        };
         /** LoggingCallbackStatus */
         LoggingCallbackStatus: {
             /** Callbacks */
@@ -40422,6 +40489,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LiteLLM_SpendLogs"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_live_activity_global_activity_live_get: {
+        parameters: {
+            query?: {
+                /** @description Length of the trailing window, in seconds */
+                window_seconds?: number;
+                /** @description Width of each bucket in the returned series, in seconds */
+                bucket_seconds?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveActivityResponse"];
                 };
             };
             /** @description Validation Error */
@@ -57682,6 +57783,12 @@ export interface operations {
                 sortBy?: string | null;
                 /** @description Sort order. Options: asc, desc */
                 sortOrder?: string | null;
+                /** @description Filter to deployments routed to this provider, e.g. anthropic or openai */
+                provider?: string | null;
+                /** @description Filter to deployments in this model access group */
+                accessGroup?: string | null;
+                /** @description Only deployments the caller can use without a team; needs include_team_models=true */
+                directAccess?: boolean;
             };
             header?: never;
             path?: never;

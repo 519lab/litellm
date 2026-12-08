@@ -184,4 +184,20 @@ describe("DeleteResourceModal", () => {
     renderWithProviders(<DeleteResourceModal {...defaultProps} isOpen={false} />);
     expect(screen.queryByText("Delete Resource")).not.toBeInTheDocument();
   });
+
+  it("sets code values in the monospace face and names the confirmation word in the label", () => {
+    renderWithProviders(
+      <DeleteResourceModal
+        {...defaultProps}
+        requiredConfirmation="my-key"
+        resourceInformation={[
+          { label: "Key", value: "sk-...wxyz", code: true },
+          { label: "Owner", value: "alice" },
+        ]}
+      />,
+    );
+    expect(screen.getByText("sk-...wxyz")).toHaveClass("font-mono");
+    expect(screen.getByText("alice")).not.toHaveClass("font-mono");
+    expect(screen.getByLabelText(/to confirm deletion/)).toHaveAttribute("placeholder", "my-key");
+  });
 });

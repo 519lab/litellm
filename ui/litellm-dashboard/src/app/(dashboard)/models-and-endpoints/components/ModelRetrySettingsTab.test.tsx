@@ -4,8 +4,6 @@ import React from "react";
 import { describe, expect, it, vi } from "vitest";
 import ModelRetrySettingsTab from "./ModelRetrySettingsTab";
 
-// TabPanel requires a parent Tabs context in Tremor. We stub it to render children
-// directly so the component can be tested in isolation.
 vi.mock("@tremor/react", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@tremor/react")>();
   // Re-apply the global Button/Tooltip overrides from tests/setupTests.ts. A file-level
@@ -14,7 +12,6 @@ vi.mock("@tremor/react", async (importOriginal) => {
   // post-teardown -> "window is not defined".
   return {
     ...actual,
-    TabPanel: ({ children }: { children: React.ReactNode }) => React.createElement("div", null, children),
     Button: React.forwardRef<HTMLButtonElement, any>(({ children, variant, size, loading, ...props }, ref) =>
       React.createElement("button", { ...props, ref }, children),
     ),

@@ -334,14 +334,10 @@ describe("EntityUsage", () => {
   const defaultProps = {
     accessToken: "test-token",
     entityType: "tag" as const,
-    entityId: "test-tag",
-    userID: "user-123",
-    userRole: "Admin",
     entityList: [
       { label: "Tag 1", value: "tag-1" },
       { label: "Tag 2", value: "tag-2" },
     ],
-    premiumUser: true,
     dateValue: {
       from: new Date("2025-01-01"),
       to: new Date("2025-01-31"),
@@ -478,7 +474,7 @@ describe("EntityUsage", () => {
       fireEvent.click(keyActivityTab);
     });
 
-    expect(screen.getAllByText("Activity Metrics")[1]).toBeInTheDocument();
+    expect(screen.getAllByText("Activity Metrics")[0]).toBeInTheDocument();
   });
 
   it("should handle empty data gracefully", async () => {
@@ -502,7 +498,7 @@ describe("EntityUsage", () => {
     });
 
     expect(await screen.findByText("Tag Spend Overview")).toBeInTheDocument();
-    expect(await screen.findByText("$0.00")).toBeInTheDocument();
+    expect((await screen.findAllByText("$0.00")).length).toBeGreaterThan(0);
     expect(screen.getByText("Total Spend")).toBeInTheDocument();
     expect(screen.getAllByText("0")[0]).toBeInTheDocument();
   });
@@ -704,7 +700,7 @@ describe("EntityUsage", () => {
     });
   });
 
-  it("renders daily spend bars, per-entity bars, and the provider donut with cyan fills and a $ center total", async () => {
+  it("renders daily spend bars, per-entity bars, and the provider donut in the chart tokens with a $ center total", async () => {
     const { container } = render(<EntityUsage {...defaultProps} />);
 
     await waitFor(() => {
@@ -718,14 +714,14 @@ describe("EntityUsage", () => {
     const barFills = new Set(
       Array.from(container.querySelectorAll("path.recharts-rectangle")).map((rect) => rect.getAttribute("fill")),
     );
-    expect(barFills).toEqual(new Set(["var(--color-cyan-500, #06b6d4)"]));
+    expect(barFills).toEqual(new Set(["var(--chart-1)"]));
 
     expect(screen.getAllByText("2025-01-01").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Tag 1").length).toBeGreaterThan(1);
 
     const sectors = container.querySelectorAll(".recharts-pie-sector path");
     expect(sectors).toHaveLength(1);
-    expect(sectors[0].getAttribute("fill")).toBe("var(--color-cyan-500, #06b6d4)");
+    expect(sectors[0].getAttribute("fill")).toBe("var(--chart-1)");
 
     const centerLabels = Array.from(container.querySelectorAll("text.fill-foreground")).map((text) => text.textContent);
     expect(centerLabels).toContain("$100.50");

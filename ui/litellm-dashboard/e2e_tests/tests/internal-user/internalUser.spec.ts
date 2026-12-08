@@ -14,7 +14,7 @@ test.describe("Internal User", () => {
   test("Create Key modal shows the team dropdown populated with the user's teams", async ({ page }) => {
     await navigateToPage(page, Page.ApiKeys);
 
-    await page.getByRole("button", { name: /Create New Key/i }).click();
+    await page.getByTestId("create-key-button").click();
     await expect(page.getByText("Key Ownership")).toBeVisible({ timeout: 10_000 });
 
     // Open the team dropdown — seeded internal user is a member of

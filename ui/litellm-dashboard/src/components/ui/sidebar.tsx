@@ -21,8 +21,9 @@ const Sidebar = React.forwardRef<HTMLElement, React.ComponentPropsWithoutRef<"as
         data-slot="sidebar"
         data-collapsed={collapsed}
         className={cn(
-          "group/sidebar flex h-full flex-none flex-col overflow-hidden border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-[width] duration-200 ease-in-out",
-          collapsed ? "w-[72px]" : "w-[280px]",
+          "group/sidebar relative flex h-full flex-none flex-col overflow-hidden bg-sidebar text-sidebar-foreground transition-[width] duration-200 ease-in-out",
+          "after:pointer-events-none after:absolute after:inset-y-0 after:right-0 after:w-px after:bg-grad-y after:opacity-40",
+          collapsed ? "w-[72px]" : "w-[232px]",
           className,
         )}
         {...props}
@@ -83,7 +84,7 @@ const SidebarGroupLabel = React.forwardRef<HTMLDivElement, React.ComponentPropsW
       ref={ref}
       data-slot="sidebar-group-label"
       className={cn(
-        "px-2 pt-3 pb-1.5 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase group-data-[collapsed=true]/sidebar:hidden",
+        "px-2 pt-3 pb-1.5 eyebrow text-muted-foreground group-data-[collapsed=true]/sidebar:hidden",
         className,
       )}
       {...props}
@@ -148,12 +149,12 @@ const sidebarMenuButtonVariants = cva({
   ].join(" "),
   variants: {
     isActive: {
-      true: "bg-sidebar-accent text-sidebar-accent-foreground before:absolute before:inset-y-1.5 before:left-0 before:w-[3px] before:rounded-r-full before:bg-sidebar-primary group-data-[collapsed=true]/sidebar:before:hidden",
+      true: "bg-sidebar-accent text-sidebar-accent-foreground before:absolute before:inset-y-1.5 before:left-0 before:w-[3px] before:rounded-r-full before:bg-grad-y before:shadow-[0_0_10px_var(--glow)] group-data-[collapsed=true]/sidebar:before:hidden",
       false: "",
     },
     size: {
-      default: "h-[34px]",
-      sub: "h-[34px]",
+      default: "h-8",
+      sub: "h-8",
     },
   },
   defaultVariants: { isActive: false, size: "default" },

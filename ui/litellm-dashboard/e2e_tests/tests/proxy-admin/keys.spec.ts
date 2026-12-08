@@ -17,8 +17,8 @@ test.describe("Proxy Admin - Keys", () => {
     await navigateToPage(page, Page.ApiKeys);
     await dismissFeedbackPopup(page);
 
-    // Click "+ Create New Key" button
-    await page.getByRole("button", { name: /Create New Key/i }).click();
+    // Click the "Create key" button
+    await page.getByTestId("create-key-button").click();
 
     // Wait for the key creation modal
     await expect(page.getByText("Key Ownership")).toBeVisible({ timeout: 10_000 });
@@ -127,7 +127,7 @@ test.describe("Proxy Admin - Keys", () => {
     await navigateToPage(page, Page.ApiKeys);
     await dismissFeedbackPopup(page);
 
-    await page.getByRole("button", { name: /Create New Key/i }).click();
+    await page.getByTestId("create-key-button").click();
 
     await expect(page.getByText("Key Ownership")).toBeVisible({ timeout: 10_000 });
 
@@ -155,7 +155,7 @@ test.describe("Proxy Admin - Keys", () => {
     await navigateToPage(page, Page.ApiKeys);
     await dismissFeedbackPopup(page);
 
-    await page.getByRole("button", { name: /Create New Key/i }).click();
+    await page.getByTestId("create-key-button").click();
 
     await expect(page.getByText("Key Ownership")).toBeVisible({ timeout: 10_000 });
 

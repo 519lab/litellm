@@ -1,662 +1,252 @@
 import * as useAuthorizedModule from "@/app/(dashboard)/hooks/useAuthorized";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { renderWithProviders } from "../../../../../tests/test-utils";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { renderWithProviders } from "../../../../../tests/test-utils";
 import AllModelsTab from "./AllModelsTab";
 
-// Mock modelDeleteCall
-const mockModelDeleteCall = vi.fn().mockResolvedValue({});
+const mockDelete = vi.fn().mockResolvedValue({});
+const mockHealthCheck = vi.fn();
+const mockPatch = vi.fn().mockResolvedValue({});
 vi.mock("@/components/networking", () => ({
-  modelDeleteCall: (...args: any[]) => mockModelDeleteCall(...args),
+  modelDeleteCall: (...args: unknown[]) => mockDelete(...args),
+  individualModelHealthCheckCall: (...args: unknown[]) => mockHealthCheck(...args),
+  modelPatchUpdateCall: (...args: unknown[]) => mockPatch(...args),
 }));
 
-// Mock NotificationsManager
 vi.mock("@/components/molecules/notifications_manager", () => ({
-  default: {
-    success: vi.fn(),
-    fromBackend: vi.fn(),
-  },
+  default: { success: vi.fn(), fromBackend: vi.fn() },
 }));
 
-// Mock react-query
-const mockInvalidateQueries = vi.fn();
+vi.mock("@/components/model_dashboard/ModelSettingsModal/ModelSettingsModal", () => ({ default: () => null }));
+
+const mockInvalidate = vi.fn().mockResolvedValue(undefined);
 vi.mock("@tanstack/react-query", async (importOriginal) => {
-  const actual = (await importOriginal()) as any;
-  return {
-    ...actual,
-    useQueryClient: () => ({
-      invalidateQueries: mockInvalidateQueries,
-    }),
-  };
+  const actual = await importOriginal<typeof import("@tanstack/react-query")>();
+  const client = { invalidateQueries: (...args: unknown[]) => mockInvalidate(...args) };
+  return { ...actual, useQueryClient: () => client };
 });
 
-// Mock the useModelsInfo hook
-const mockUseModelsInfo = vi.fn(() => ({
-  data: { data: [], total_count: 0, current_page: 1, total_pages: 1, size: 50 },
-  isLoading: false,
-  error: null,
-})) as any;
-
+const mockUseModelsInfo = vi.fn();
 vi.mock("../../hooks/models/useModels", () => ({
-  useModelsInfo: (page?: number, size?: number, search?: string) => mockUseModelsInfo(page, size, search),
+  useModelsInfo: (...args: unknown[]) => mockUseModelsInfo(...args),
 }));
-
-// Mock the useModelCostMap hook
-const mockUseModelCostMap = vi.fn(() => ({
-  data: {
-    "gpt-4": { litellm_provider: "openai" },
-    "gpt-3.5-turbo": { litellm_provider: "openai" },
-    "gpt-4-accessible": { litellm_provider: "openai" },
-    "gpt-3.5-turbo-blocked": { litellm_provider: "openai" },
-    "gpt-4-sales": { litellm_provider: "openai" },
-    "gpt-4-engineering": { litellm_provider: "openai" },
-    "gpt-4-personal": { litellm_provider: "openai" },
-    "gpt-4-team-only": { litellm_provider: "openai" },
-    "gpt-4-config": { litellm_provider: "openai" },
-    "gpt-4-db": { litellm_provider: "openai" },
-  },
-  isLoading: false,
-  error: null,
-})) as any;
-
-vi.mock("../../hooks/models/useModelCostMap", () => ({
-  useModelCostMap: () => mockUseModelCostMap(),
-}));
-
-// Mock the useTeams hook (react-query implementation)
-const mockUseTeams = vi.fn(() => ({
-  data: [],
-  isLoading: false,
-  error: null,
-  refetch: vi.fn(),
-})) as any;
 
 vi.mock("../../hooks/teams/useTeams", () => ({
-  useTeams: () => mockUseTeams(),
+  useTeams: () => ({ data: [], isLoading: false }),
 }));
 
-// Helper function to create model cost map mock return value
-const createModelCostMapMock = (data: Record<string, any>) => ({
-  data,
-  isLoading: false,
-  error: null,
+const mockUseLatestHealth = vi.fn();
+vi.mock("@/components/TelemetryRail/useTelemetry", () => ({
+  useLatestHealth: (enabled: boolean) => mockUseLatestHealth(enabled),
+}));
+
+const NOW = Date.parse("2026-12-07T12:00:00Z");
+
+const dbModel = {
+  model_name: "claude-haiku",
+  provider: "anthropic",
+  litellm_params: { model: "anthropic/claude-haiku-5-5", tpm: 200000 },
+  model_info: {
+    id: "db-1",
+    db_model: true,
+    input_cost_per_token: 0.0000008,
+    max_input_tokens: 200000,
+    created_by: "someone-else",
+  },
+};
+const configModel = {
+  model_name: "gpt-proof",
+  provider: "openai",
+  litellm_params: { model: "openai/gpt-5.1" },
+  model_info: { id: "cfg-1", db_model: false },
+};
+
+const page = (data: unknown[], total = data.length, counts: Record<string, number> = { anthropic: 1, openai: 1 }) => ({
+  data: {
+    data,
+    total_count: total,
+    current_page: 1,
+    total_pages: Math.ceil(total / 50),
+    size: 50,
+    provider_counts: counts,
+  },
+  isPending: false,
+  isFetching: false,
+  refetch: vi.fn(),
 });
 
-// Helper function to create paginated model data mock
-const createPaginatedModelData = (
-  models: any[],
-  totalCount: number = models.length,
-  currentPage: number = 1,
-  totalPages: number = 1,
-  size: number = 50,
-) => ({
-  data: models,
-  total_count: totalCount,
-  current_page: currentPage,
-  total_pages: totalPages,
-  size: size,
+const auth = (userRole: string) => ({
+  isLoading: false,
+  isAuthorized: true,
+  token: "t",
+  accessToken: "access",
+  userId: "user-1",
+  userEmail: "u@example.com",
+  userRole,
+  premiumUser: false,
+  disabledPersonalKeyCreation: false,
+  showSSOBanner: false,
 });
+
+const props = {
+  availableModelGroups: ["claude-haiku", "gpt-proof"],
+  availableModelAccessGroups: ["fast"],
+  setSelectedModelId: vi.fn(),
+  setSelectedTeamId: vi.fn(),
+};
+
+const lastFilters = () => mockUseModelsInfo.mock.calls.at(-1)?.[7];
+const lastPage = () => mockUseModelsInfo.mock.calls.at(-1)?.[0];
+const rowFor = (name: string) => screen.getByText(name).closest("tr") as HTMLElement;
 
 describe("AllModelsTab", () => {
-  const mockSetSelectedModelGroup = vi.fn();
-  const mockSetSelectedModelId = vi.fn();
-  const mockSetSelectedTeamId = vi.fn();
-
-  const defaultProps = {
-    selectedModelGroup: "all",
-    setSelectedModelGroup: mockSetSelectedModelGroup,
-    availableModelGroups: ["gpt-4", "gpt-3.5-turbo"],
-    availableModelAccessGroups: ["sales-team", "engineering-team"],
-    setSelectedModelId: mockSetSelectedModelId,
-    setSelectedTeamId: mockSetSelectedTeamId,
-  };
-
-  const mockUseAuthorized = {
-    token: "mock-token",
-    accessToken: "mock-access-token",
-    userId: "user-123",
-    userEmail: "test@example.com",
-    userRole: "Admin",
-    premiumUser: true,
-    disabledPersonalKeyCreation: false,
-    showSSOBanner: false,
-  };
-
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.spyOn(useAuthorizedModule, "default").mockReturnValue(mockUseAuthorized);
-  });
-
-  it("should render with empty data", () => {
-    mockUseModelsInfo.mockReturnValueOnce({
-      data: createPaginatedModelData([], 0, 1, 1, 50),
-      isLoading: false,
-      error: null,
-    });
-
-    mockUseTeams.mockReturnValueOnce({
-      data: [],
-      isLoading: false,
-      error: null,
-      refetch: vi.fn(),
-    });
-
-    mockUseModelCostMap.mockReturnValueOnce(createModelCostMapMock({}));
-
-    renderWithProviders(<AllModelsTab {...defaultProps} />);
-    expect(screen.getByText("Current Team:")).toBeInTheDocument();
-  });
-
-  it("should filter models by direct team access when current team is selected", async () => {
-    const mockTeams = [
-      {
-        team_id: "team-456",
-        team_alias: "Engineering Team",
-        models: ["gpt-4"],
-        max_budget: null,
-        budget_duration: null,
-        tpm_limit: null,
-        rpm_limit: null,
-        organization_id: "org-123",
-        created_at: "2024-01-01",
-        keys: [],
-        members_with_roles: [],
+    vi.spyOn(useAuthorizedModule, "default").mockReturnValue(auth("Admin"));
+    mockUseModelsInfo.mockReturnValue(page([dbModel, configModel]));
+    mockUseLatestHealth.mockReturnValue({
+      data: {
+        latest_health_checks: {
+          "db-1": { model_name: "claude-haiku", status: "healthy", checked_at: "2026-12-07T11:55:00Z" },
+          "gpt-proof": { model_name: "gpt-proof", status: "unhealthy", checked_at: "2026-12-07T11:55:00Z" },
+        },
       },
-    ];
-
-    mockUseTeams.mockReturnValueOnce({
-      data: mockTeams,
-      isLoading: false,
-      error: null,
-      refetch: vi.fn(),
-    });
-
-    mockUseModelCostMap.mockReturnValueOnce(
-      createModelCostMapMock({
-        "gpt-4-accessible": { litellm_provider: "openai" },
-        "gpt-3.5-turbo-blocked": { litellm_provider: "openai" },
-      }),
-    );
-
-    const modelData = createPaginatedModelData(
-      [
-        {
-          model_name: "gpt-4-accessible",
-          model_info: {
-            id: "model-1",
-            access_via_team_ids: ["team-456"],
-            access_groups: [],
-          },
-        },
-        {
-          model_name: "gpt-3.5-turbo-blocked",
-          model_info: {
-            id: "model-2",
-            access_via_team_ids: ["team-789"],
-            access_groups: [],
-          },
-        },
-      ],
-      2,
-      1,
-      1,
-      50,
-    );
-
-    mockUseModelsInfo.mockReturnValue({ data: modelData, isLoading: false, error: null });
-
-    renderWithProviders(<AllModelsTab {...defaultProps} />);
-
-    // Component shows API total_count (2), not filtered count
-    // Since default is "personal" team and models don't have direct_access, they're filtered out
-    await waitFor(() => {
-      expect(screen.getByText("Showing 1 - 2 of 2 results")).toBeInTheDocument();
+      dataUpdatedAt: NOW,
     });
   });
 
-  it("should filter models by access group matching when team models match model access groups", async () => {
-    const mockTeams = [
-      {
-        team_id: "team-sales",
-        team_alias: "Sales Team",
-        models: ["sales-model-group"],
-        max_budget: null,
-        budget_duration: null,
-        tpm_limit: null,
-        rpm_limit: null,
-        organization_id: "org-123",
-        created_at: "2024-01-01",
-        keys: [],
-        members_with_roles: [],
-      },
-    ];
+  it("asks for the first page with no scope filters by default", () => {
+    renderWithProviders(<AllModelsTab {...props} />);
 
-    mockUseTeams.mockReturnValue({
-      data: mockTeams,
-      isLoading: false,
-      error: null,
-      refetch: vi.fn(),
-    });
-
-    mockUseModelCostMap.mockReturnValueOnce(
-      createModelCostMapMock({
-        "gpt-4-sales": { litellm_provider: "openai" },
-        "gpt-4-engineering": { litellm_provider: "openai" },
-      }),
-    );
-
-    const modelData = createPaginatedModelData(
-      [
-        {
-          model_name: "gpt-4-sales",
-          model_info: {
-            id: "model-sales-1",
-            access_via_team_ids: [],
-            access_groups: ["sales-model-group"],
-          },
-        },
-        {
-          model_name: "gpt-4-engineering",
-          model_info: {
-            id: "model-eng-1",
-            access_via_team_ids: [],
-            access_groups: ["engineering-model-group"],
-          },
-        },
-      ],
-      2,
-      1,
-      1,
-      50,
-    );
-
-    mockUseModelsInfo.mockReturnValue({ data: modelData, isLoading: false, error: null });
-
-    renderWithProviders(<AllModelsTab {...defaultProps} />);
-
-    // Component shows API total_count (2), not filtered count
-    // Since default is "personal" team and models don't have direct_access, they're filtered out
-    await waitFor(() => {
-      expect(screen.getByText("Showing 1 - 2 of 2 results")).toBeInTheDocument();
+    expect(mockUseModelsInfo).toHaveBeenLastCalledWith(1, 50, undefined, undefined, undefined, undefined, undefined, {
+      provider: undefined,
+      accessGroup: undefined,
+      model: undefined,
+      directAccess: undefined,
     });
   });
 
-  it("should filter models by direct_access for personal team", async () => {
-    mockUseTeams.mockReturnValue({
-      data: [],
-      isLoading: false,
-      error: null,
-      refetch: vi.fn(),
-    });
+  it("renders server rows with their server provider, per-million prices and context", () => {
+    renderWithProviders(<AllModelsTab {...props} />);
 
-    mockUseModelCostMap.mockReturnValueOnce(
-      createModelCostMapMock({
-        "gpt-4-personal": { litellm_provider: "openai" },
-        "gpt-4-team-only": { litellm_provider: "openai" },
-      }),
-    );
-
-    const modelData = createPaginatedModelData(
-      [
-        {
-          model_name: "gpt-4-personal",
-          model_info: {
-            id: "model-personal-1",
-            direct_access: true,
-            access_via_team_ids: [],
-            access_groups: [],
-          },
-        },
-        {
-          model_name: "gpt-4-team-only",
-          model_info: {
-            id: "model-team-1",
-            direct_access: false,
-            access_via_team_ids: ["team-123"],
-            access_groups: [],
-          },
-        },
-      ],
-      2,
-      1,
-      1,
-      50,
-    );
-
-    mockUseModelsInfo.mockReturnValue({ data: modelData, isLoading: false, error: null });
-
-    renderWithProviders(<AllModelsTab {...defaultProps} />);
-
-    // Component shows API total_count (2), but only 1 model has direct_access
-    await waitFor(() => {
-      expect(screen.getByText("Showing 1 - 2 of 2 results")).toBeInTheDocument();
-    });
+    const row = rowFor("claude-haiku");
+    expect(within(row).getByText("anthropic · anthropic/claude-haiku-5-5")).toBeInTheDocument();
+    expect(within(row).getByText("$0.8")).toBeInTheDocument();
+    expect(within(row).getByText("200K")).toBeInTheDocument();
+    expect(within(row).getByText("200K tpm")).toBeInTheDocument();
   });
 
-  it("should show config model status for models defined in configs", async () => {
-    mockUseTeams.mockReturnValue({
-      data: [],
-      isLoading: false,
-      error: null,
-      refetch: vi.fn(),
-    });
+  it("filters by provider on the server and labels each chip with the server's count", () => {
+    mockUseModelsInfo.mockReturnValue(page([dbModel], 1, { anthropic: 4, openai: 2 }));
+    renderWithProviders(<AllModelsTab {...props} />);
 
-    mockUseModelCostMap.mockReturnValueOnce(
-      createModelCostMapMock({
-        "gpt-4-config": { litellm_provider: "openai" },
-        "gpt-4-db": { litellm_provider: "openai" },
-      }),
-    );
+    const chip = screen.getByRole("button", { name: /anthropic 4/ });
+    expect(screen.getByRole("button", { name: /All providers 6/ })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(chip);
 
-    const modelData = createPaginatedModelData(
-      [
-        {
-          model_name: "gpt-4-config",
-          litellm_model_name: "gpt-4-config",
-          provider: "openai",
-          model_info: {
-            id: "model-config-1",
-            db_model: false,
-            direct_access: true,
-            access_via_team_ids: [],
-            access_groups: [],
-            created_by: "user-123",
-            created_at: "2024-01-01",
-            updated_at: "2024-01-01",
-          },
-        },
-        {
-          model_name: "gpt-4-db",
-          litellm_model_name: "gpt-4-db",
-          provider: "openai",
-          model_info: {
-            id: "model-db-1",
-            db_model: true,
-            direct_access: true,
-            access_via_team_ids: [],
-            access_groups: [],
-            created_by: "user-123",
-            created_at: "2024-01-01",
-            updated_at: "2024-01-01",
-          },
-        },
-      ],
-      2,
-      1,
-      1,
-      50,
-    );
-
-    mockUseModelsInfo.mockReturnValue({ data: modelData, isLoading: false, error: null });
-
-    renderWithProviders(<AllModelsTab {...defaultProps} />);
-
-    await waitFor(() => {
-      expect(screen.getByText("Config Model")).toBeInTheDocument();
-      expect(screen.getByText("DB Model")).toBeInTheDocument();
-    });
+    expect(lastFilters()).toMatchObject({ provider: "anthropic" });
+    expect(screen.getByRole("button", { name: /anthropic 4/ })).toHaveAttribute("aria-pressed", "true");
   });
 
-  it("should show 'Defined in config' for models defined in configs", async () => {
-    mockUseTeams.mockReturnValue({
-      data: [],
-      isLoading: false,
-      error: null,
-      refetch: vi.fn(),
-    });
+  it("moves to the next server page and back to the first when the provider changes", async () => {
+    mockUseModelsInfo.mockReturnValue(page([dbModel, configModel], 120));
+    renderWithProviders(<AllModelsTab {...props} />);
 
-    mockUseModelCostMap.mockReturnValueOnce(
-      createModelCostMapMock({
-        "gpt-4-config": { litellm_provider: "openai" },
-      }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: /next page/i }));
+    await waitFor(() => expect(lastPage()).toBe(2));
 
-    const modelData = createPaginatedModelData(
-      [
-        {
-          model_name: "gpt-4-config",
-          litellm_model_name: "gpt-4-config",
-          provider: "openai",
-          model_info: {
-            id: "model-config-1",
-            db_model: false,
-            direct_access: true,
-            access_via_team_ids: [],
-            access_groups: [],
-            created_by: "user-123",
-            created_at: "2024-01-01",
-            updated_at: "2024-01-01",
-          },
-        },
-      ],
-      1,
-      1,
-      1,
-      50,
-    );
-
-    mockUseModelsInfo.mockReturnValue({ data: modelData, isLoading: false, error: null });
-
-    renderWithProviders(<AllModelsTab {...defaultProps} />);
-
-    await waitFor(() => {
-      expect(screen.getByText("Defined in config")).toBeInTheDocument();
-    });
+    fireEvent.click(screen.getByRole("button", { name: /openai 1/ }));
+    await waitFor(() => expect(lastPage()).toBe(1));
   });
 
-  it("should handle pagination: Previous button is disabled on first page and Next button works", async () => {
-    mockUseTeams.mockReturnValue({
-      data: [],
-      isLoading: false,
-      error: null,
-      refetch: vi.fn(),
-    });
+  it("sorts on the server from the column headers", async () => {
+    renderWithProviders(<AllModelsTab {...props} />);
 
-    mockUseModelCostMap.mockReturnValue(
-      createModelCostMapMock({
-        "gpt-4-page1": { litellm_provider: "openai" },
-        "gpt-4-page2": { litellm_provider: "openai" },
-      }),
-    );
+    fireEvent.click(screen.getByTestId("sort-header-model"));
+    await waitFor(() => expect(mockUseModelsInfo.mock.calls.at(-1)?.slice(5, 7)).toEqual(["model_name", "asc"]));
 
-    // Mock first page response (page 1 of 2)
-    const page1Data = createPaginatedModelData(
-      [
-        {
-          model_name: "gpt-4-page1",
-          model_info: {
-            id: "model-page1-1",
-            direct_access: true,
-            access_via_team_ids: [],
-            access_groups: [],
-          },
-        },
-      ],
-      2, // total_count
-      1, // current_page
-      2, // total_pages
-      50, // size
-    );
-
-    // Set up mock to return page1Data for page 1
-    mockUseModelsInfo.mockImplementation((page: number = 1, size?: number, search?: string) => {
-      return { data: page1Data, isLoading: false, error: null };
-    });
-
-    renderWithProviders(<AllModelsTab {...defaultProps} />);
-
-    await waitFor(() => {
-      // Component calculates: ((1-1)*50)+1 = 1, Math.min(1*50, 2) = 2
-      expect(screen.getByText("Showing 1 - 2 of 2 results")).toBeInTheDocument();
-    });
-
-    // Check that Previous button is disabled on first page
-    const previousButton = screen.getByRole("button", { name: /previous/i });
-    expect(previousButton).toBeDisabled();
-
-    // Check that Next button is enabled (since we're on page 1 of 2)
-    const nextButton = screen.getByRole("button", { name: /next/i });
-    expect(nextButton).not.toBeDisabled();
+    fireEvent.click(screen.getByTestId("sort-header-input_cost"));
+    await waitFor(() => expect(mockUseModelsInfo.mock.calls.at(-1)?.slice(5, 7)).toEqual(["costs", "desc"]));
+    expect(screen.queryByTestId("sort-header-limits")).toBeNull();
   });
 
-  it("should handle pagination: Next button is disabled on last page", async () => {
-    mockUseTeams.mockReturnValue({
-      data: [],
-      isLoading: false,
-      error: null,
-      refetch: vi.fn(),
-    });
+  it("shows each model's stored health to admins, matched by id and then by model name", () => {
+    renderWithProviders(<AllModelsTab {...props} />);
 
-    mockUseModelCostMap.mockReturnValue(
-      createModelCostMapMock({
-        "gpt-4-page2": { litellm_provider: "openai" },
-      }),
-    );
-
-    // Mock single page response (page 1 of 1 - last page)
-    const singlePageData = createPaginatedModelData(
-      [
-        {
-          model_name: "gpt-4-page2",
-          model_info: {
-            id: "model-page2-1",
-            direct_access: true,
-            access_via_team_ids: [],
-            access_groups: [],
-          },
-        },
-      ],
-      1, // total_count
-      1, // current_page
-      1, // total_pages (only 1 page, so this is the last page)
-      50, // size
-    );
-
-    mockUseModelsInfo.mockImplementation((page?: number, size?: number, search?: string) => {
-      return { data: singlePageData, isLoading: false, error: null };
-    });
-
-    renderWithProviders(<AllModelsTab {...defaultProps} />);
-
-    await waitFor(() => {
-      expect(screen.getByText("Showing 1 - 1 of 1 results")).toBeInTheDocument();
-    });
-
-    // When there's only 1 page (last page), Next should be disabled
-    const nextButton = screen.getByRole("button", { name: /next/i });
-    expect(nextButton).toBeDisabled();
-
-    // Previous should also be disabled on the first (and only) page
-    const previousButton = screen.getByRole("button", { name: /previous/i });
-    expect(previousButton).toBeDisabled();
+    expect(mockUseLatestHealth).toHaveBeenLastCalledWith(true);
+    expect(rowFor("claude-haiku").querySelector("[data-health]")).toHaveAttribute("data-health", "healthy");
+    expect(rowFor("gpt-proof").querySelector("[data-health]")).toHaveAttribute("data-health", "unhealthy");
+    expect(within(rowFor("claude-haiku")).getByText("Healthy · checked 5m ago")).toBeInTheDocument();
   });
 
-  it("should pass setDeleteModalModelId to columns for delete functionality", async () => {
-    // This test verifies that the delete modal setter is passed to columns
-    // The actual modal rendering is handled by DeleteResourceModal component
-    mockUseTeams.mockReturnValue({
-      data: [],
-      isLoading: false,
-      error: null,
-      refetch: vi.fn(),
-    });
+  it("does not ask internal users' keys for health or offer Test", () => {
+    vi.spyOn(useAuthorizedModule, "default").mockReturnValue(auth("Internal User"));
+    renderWithProviders(<AllModelsTab {...props} />);
 
-    mockUseModelCostMap.mockReturnValue(
-      createModelCostMapMock({
-        "gpt-4-delete-test": { litellm_provider: "openai" },
-      }),
-    );
-
-    const modelData = createPaginatedModelData(
-      [
-        {
-          model_name: "gpt-4-delete-test",
-          litellm_model_name: "gpt-4-delete-test",
-          provider: "openai",
-          model_info: {
-            id: "model-to-delete",
-            db_model: true,
-            direct_access: true,
-            access_via_team_ids: [],
-            access_groups: [],
-            created_by: "user-123",
-            created_at: "2024-01-01",
-            updated_at: "2024-01-01",
-          },
-        },
-      ],
-      1,
-      1,
-      1,
-      50,
-    );
-
-    mockUseModelsInfo.mockReturnValue({ data: modelData, isLoading: false, error: null, refetch: vi.fn() });
-
-    renderWithProviders(<AllModelsTab {...defaultProps} />);
-
-    await waitFor(() => {
-      expect(screen.getByText("gpt-4-delete-test")).toBeInTheDocument();
-    });
-
-    // Verify the DB Model badge is shown (indicating it can be deleted)
-    expect(screen.getByText("DB Model")).toBeInTheDocument();
+    expect(mockUseLatestHealth).toHaveBeenLastCalledWith(false);
+    expect(document.querySelector("[data-health]")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Test" })).toBeNull();
   });
 
-  it("should render clickable model ID that calls setSelectedModelId", async () => {
-    mockUseTeams.mockReturnValue({
-      data: [],
-      isLoading: false,
-      error: null,
-      refetch: vi.fn(),
-    });
-
-    mockUseModelCostMap.mockReturnValue(
-      createModelCostMapMock({
-        "gpt-4-clickable": { litellm_provider: "openai" },
-      }),
+  it("tests one deployment, shows the outcome inline and refreshes stored health", async () => {
+    mockHealthCheck.mockRejectedValue(
+      new Error(JSON.stringify({ unhealthy_count: 1, unhealthy_endpoints: [{ error: "bad key\nstack" }] })),
     );
+    renderWithProviders(<AllModelsTab {...props} />);
 
-    const modelData = createPaginatedModelData(
-      [
-        {
-          model_name: "gpt-4-clickable",
-          litellm_model_name: "gpt-4-clickable",
-          provider: "openai",
-          model_info: {
-            id: "clickable-model-id",
-            db_model: true,
-            direct_access: true,
-            access_via_team_ids: [],
-            access_groups: [],
-            created_by: "user-123",
-            created_at: "2024-01-01",
-            updated_at: "2024-01-01",
-          },
-        },
-      ],
-      1,
-      1,
-      1,
-      50,
-    );
+    fireEvent.click(within(rowFor("claude-haiku")).getByRole("button", { name: "Test" }));
 
-    mockUseModelsInfo.mockReturnValue({ data: modelData, isLoading: false, error: null, refetch: vi.fn() });
+    await waitFor(() => expect(within(rowFor("claude-haiku")).getByText("bad key")).toBeInTheDocument());
+    expect(mockHealthCheck).toHaveBeenCalledWith("access", "db-1");
+    expect(mockInvalidate).toHaveBeenCalledWith({ queryKey: ["get", "/health/latest"] });
+  });
 
-    renderWithProviders(<AllModelsTab {...defaultProps} />);
+  it("keeps the rows mounted when a test result arrives", async () => {
+    mockHealthCheck.mockResolvedValue({ healthy_count: 1, unhealthy_count: 0, unhealthy_endpoints: [] });
+    renderWithProviders(<AllModelsTab {...props} />);
+    const nameBefore = within(rowFor("claude-haiku")).getByText("claude-haiku");
 
-    await waitFor(() => {
-      expect(screen.getByText("gpt-4-clickable")).toBeInTheDocument();
-    });
+    fireEvent.click(within(rowFor("claude-haiku")).getByRole("button", { name: "Test" }));
 
-    // Click on the Model ID cell which should call setSelectedModelId
-    const modelIdCell = screen.getByText("clickable-model-id");
-    expect(modelIdCell).toBeInTheDocument();
+    await waitFor(() => expect(within(rowFor("claude-haiku")).getByText(/^OK · \d+ms$/)).toBeInTheDocument());
+    expect(within(rowFor("claude-haiku")).getByText("claude-haiku")).toBe(nameBefore);
+  });
 
-    fireEvent.click(modelIdCell);
+  it("shows no health lights when stored health cannot be read", () => {
+    mockUseLatestHealth.mockReturnValue({ data: undefined, dataUpdatedAt: 0, isError: true });
+    renderWithProviders(<AllModelsTab {...props} />);
 
-    await waitFor(() => {
-      expect(mockSetSelectedModelId).toHaveBeenCalledWith("clickable-model-id");
-    });
+    expect(document.querySelector("[data-health]")).toBeNull();
+  });
+
+  it("deletes a database model after confirmation and refreshes the list", async () => {
+    renderWithProviders(<AllModelsTab {...props} />);
+
+    fireEvent.click(within(rowFor("claude-haiku")).getByRole("button", { name: "Delete model" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
+
+    await waitFor(() => expect(mockDelete).toHaveBeenCalledWith("access", "db-1"));
+    expect(mockInvalidate).toHaveBeenCalledWith({ queryKey: ["models", "list"] });
+  });
+
+  it("does not let anyone delete a config model", () => {
+    renderWithProviders(<AllModelsTab {...props} />);
+
+    expect(within(rowFor("gpt-proof")).getByRole("button", { name: "Delete model" })).toBeDisabled();
+    expect(within(rowFor("claude-haiku")).getByRole("button", { name: "Delete model" })).toBeEnabled();
+  });
+
+  it("does not let a non-admin delete a model someone else created", () => {
+    vi.spyOn(useAuthorizedModule, "default").mockReturnValue(auth("Internal User"));
+    renderWithProviders(<AllModelsTab {...props} />);
+
+    expect(within(rowFor("claude-haiku")).getByRole("button", { name: "Delete model" })).toBeDisabled();
+  });
+
+  it("opens a model from its row and its id", () => {
+    renderWithProviders(<AllModelsTab {...props} />);
+
+    fireEvent.click(screen.getByText("claude-haiku"));
+    expect(props.setSelectedModelId).toHaveBeenCalledWith("db-1");
   });
 });

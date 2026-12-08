@@ -55,18 +55,18 @@ function CopyableJsonBlock({ label, value }: { label: string; value: Record<stri
   }, [value]);
 
   return (
-    <div className="bg-white rounded-sm border overflow-hidden">
-      <div className="flex justify-between items-center px-3 py-2 border-b bg-gray-50">
-        <span className="text-xs font-semibold text-gray-600">{label}</span>
+    <div className="bg-card rounded-sm border overflow-hidden">
+      <div className="flex justify-between items-center px-3 py-2 border-b bg-muted/50">
+        <span className="text-xs font-semibold text-muted-foreground">{label}</span>
         <button
           onClick={handleCopy}
-          className="p-1 hover:bg-gray-200 rounded-sm text-gray-500 hover:text-gray-700 transition-colors"
+          className="p-1 hover:bg-muted rounded-sm text-muted-foreground hover:text-foreground transition-colors"
           title="Copy JSON"
         >
-          {copied ? <CheckOutlined className="text-green-600" /> : <CopyOutlined />}
+          {copied ? <CheckOutlined className="text-ok" /> : <CopyOutlined />}
         </button>
       </div>
-      <pre className="p-3 bg-white text-xs font-mono overflow-auto max-h-96 whitespace-pre-wrap break-all m-0">
+      <pre className="p-3 bg-card text-xs font-mono overflow-auto max-h-96 whitespace-pre-wrap break-all m-0">
         {JSON.stringify(value, null, 2)}
       </pre>
     </div>
@@ -76,8 +76,8 @@ function CopyableJsonBlock({ label, value }: { label: string; value: Record<stri
 function MetadataRow({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div className="flex items-start gap-2 py-1.5">
-      <span className="text-xs text-gray-500 w-36 shrink-0">{label}</span>
-      <span className="text-xs text-gray-900 break-all">{value}</span>
+      <span className="text-xs text-muted-foreground w-36 shrink-0">{label}</span>
+      <span className="text-xs text-foreground break-all">{value}</span>
     </div>
   );
 }
@@ -127,11 +127,11 @@ function DiffSection({ log }: { log: AuditLogEntry }) {
   const renderValue = (label: string, value: Record<string, any> | null | undefined) => {
     if (!value || Object.keys(value).length === 0) {
       return (
-        <div className="bg-white rounded-sm border overflow-hidden">
-          <div className="flex items-center px-3 py-2 border-b bg-gray-50">
-            <span className="text-xs font-semibold text-gray-600">{label}</span>
+        <div className="bg-card rounded-sm border overflow-hidden">
+          <div className="flex items-center px-3 py-2 border-b bg-muted/50">
+            <span className="text-xs font-semibold text-muted-foreground">{label}</span>
           </div>
-          <p className="px-3 py-3 text-xs text-gray-400 italic m-0">N/A</p>
+          <p className="px-3 py-3 text-xs text-muted-foreground italic m-0">N/A</p>
         </div>
       );
     }
@@ -142,24 +142,24 @@ function DiffSection({ log }: { log: AuditLogEntry }) {
       const hasOnlyKnown = Object.keys(value).every((k) => knownKeyFields.includes(k));
       if (hasOnlyKnown && !("note" in value)) {
         return (
-          <div className="bg-white rounded-sm border overflow-hidden">
-            <div className="flex items-center px-3 py-2 border-b bg-gray-50">
-              <span className="text-xs font-semibold text-gray-600">{label}</span>
+          <div className="bg-card rounded-sm border overflow-hidden">
+            <div className="flex items-center px-3 py-2 border-b bg-muted/50">
+              <span className="text-xs font-semibold text-muted-foreground">{label}</span>
             </div>
             <div className="px-3 py-3 space-y-1 text-xs">
               {value.token !== undefined && (
                 <p>
-                  <span className="text-gray-500">Token:</span> {value.token ?? "N/A"}
+                  <span className="text-muted-foreground">Token:</span> {value.token ?? "N/A"}
                 </p>
               )}
               {value.spend !== undefined && (
                 <p>
-                  <span className="text-gray-500">Spend:</span> ${Number(value.spend).toFixed(6)}
+                  <span className="text-muted-foreground">Spend:</span> ${Number(value.spend).toFixed(6)}
                 </p>
               )}
               {value.max_budget !== undefined && (
                 <p>
-                  <span className="text-gray-500">Max Budget:</span> ${Number(value.max_budget).toFixed(6)}
+                  <span className="text-muted-foreground">Max Budget:</span> ${Number(value.max_budget).toFixed(6)}
                 </p>
               )}
             </div>
@@ -197,18 +197,18 @@ export function AuditLogDrawer({ open, onClose, log }: AuditLogDrawerProps) {
       styles={{ body: { padding: 0, display: "flex", flexDirection: "column" }, header: { display: "none" } }}
     >
       {/* Header */}
-      <div className="flex items-center justify-between px-6 py-4 border-b bg-white shrink-0">
+      <div className="flex items-center justify-between px-6 py-4 border-b bg-card shrink-0">
         <div className="flex items-center gap-3">
           <Tag color={actionColor} className="capitalize m-0">
             {log.action}
           </Tag>
-          <span className="text-sm text-gray-500">
+          <span className="text-sm text-muted-foreground">
             {moment.utc(log.updated_at).local().format("MMM D, YYYY HH:mm:ss")}
           </span>
         </div>
         <button
           onClick={onClose}
-          className="w-8 h-8 flex items-center justify-center rounded-sm hover:bg-gray-100 text-gray-500"
+          className="w-8 h-8 flex items-center justify-center rounded-sm hover:bg-muted text-muted-foreground"
           aria-label="Close"
         >
           <CloseOutlined />
@@ -218,8 +218,8 @@ export function AuditLogDrawer({ open, onClose, log }: AuditLogDrawerProps) {
       {/* Body */}
       <div className="px-6 py-5">
         {/* Metadata */}
-        <div className="bg-gray-50 border rounded-lg p-4 mb-5">
-          <p className="text-xs font-semibold text-gray-700 mb-2 uppercase tracking-wide">Details</p>
+        <div className="bg-muted/50 border rounded-lg p-4 mb-5">
+          <p className="text-xs font-semibold text-foreground mb-2 uppercase tracking-wide">Details</p>
           <MetadataRow label="Table" value={tableDisplay} />
           <MetadataRow
             label="Object ID"

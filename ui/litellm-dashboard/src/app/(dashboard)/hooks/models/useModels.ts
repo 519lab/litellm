@@ -1,6 +1,6 @@
 import { useQuery, useInfiniteQuery, UseQueryResult } from "@tanstack/react-query";
 import { createQueryKeys } from "../common/queryKeysFactory";
-import { modelInfoCall, modelHubCall, modelAvailableCall } from "@/components/networking";
+import { modelInfoCall, modelHubCall, modelAvailableCall, type ModelInfoFilters } from "@/components/networking";
 import useAuthorized from "../useAuthorized";
 
 export interface ProxyModel {
@@ -20,6 +20,7 @@ export interface PaginatedModelInfoResponse {
   current_page: number;
   total_pages: number;
   size: number;
+  provider_counts?: Record<string, number>;
 }
 
 const modelKeys = createQueryKeys("models");
@@ -37,6 +38,7 @@ export const useModelsInfo = (
   teamId?: string,
   sortBy?: string,
   sortOrder?: string,
+  filters: ModelInfoFilters = {},
 ) => {
   const { accessToken, userId, userRole } = useAuthorized();
   return useQuery<PaginatedModelInfoResponse>({
@@ -51,10 +53,23 @@ export const useModelsInfo = (
         ...(teamId && { teamId }),
         ...(sortBy && { sortBy }),
         ...(sortOrder && { sortOrder }),
+        ...filters,
       },
     }),
     queryFn: async () =>
-      await modelInfoCall(accessToken!, userId!, userRole!, page, size, search, modelId, teamId, sortBy, sortOrder),
+      await modelInfoCall(
+        accessToken!,
+        userId!,
+        userRole!,
+        page,
+        size,
+        search,
+        modelId,
+        teamId,
+        sortBy,
+        sortOrder,
+        filters,
+      ),
     enabled: Boolean(accessToken && userId && userRole),
   });
 };

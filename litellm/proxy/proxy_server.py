@@ -237,6 +237,7 @@ from litellm.constants import (
     PROXY_BATCH_POLLING_ENABLED,
     PROXY_BATCH_POLLING_INTERVAL,
     PROXY_BATCH_WRITE_AT,
+    PROXY_BATCH_WRITE_JITTER_SECONDS,
     PROXY_BUDGET_RESCHEDULER_MAX_TIME,
     PROXY_BUDGET_RESCHEDULER_MIN_TIME,
 )
@@ -374,6 +375,10 @@ from litellm.proxy.management_endpoints.common_utils import (
     _user_has_admin_view,
     admin_can_invite_user,
 )
+from litellm.proxy.management_endpoints.model_info_filters import (
+    ModelInfoFilter,
+    apply_model_info_filters,
+)
 from litellm.proxy.management_endpoints.session_endpoints import (
     router as session_management_router,
 )
@@ -509,6 +514,9 @@ from litellm.proxy.route_llm_request import route_request
 from litellm.proxy.search_endpoints.endpoints import router as search_router
 from litellm.proxy.shutdown.graceful_shutdown_manager import GracefulShutdownManager
 from litellm.proxy.spend_tracking.budget_reservation import get_budget_window_start
+from litellm.proxy.spend_tracking.live_activity_endpoints import (
+    router as live_activity_router,
+)
 from litellm.proxy.spend_tracking.spend_management_endpoints import (
     router as spend_management_router,
 )
@@ -7902,7 +7910,7 @@ class ProxyStartupEvent:
         )
 
         # Ensure minimum interval of 30 seconds for batch writing to prevent memory issues
-        batch_writing_interval = proxy_batch_write_at + random.randint(0, 5)
+        batch_writing_interval = proxy_batch_write_at + random.randint(0, PROXY_BATCH_WRITE_JITTER_SECONDS)
 
         ### RESET BUDGET ###
         if general_settings.get("disable_reset_budget", False) is False:
@@ -12007,6 +12015,18 @@ async def model_info_v2(
         "asc",
         description="Sort order. Options: asc, desc",
     ),
+    provider: str | None = fastapi.Query(
+        None,
+        description="Filter to deployments routed to this provider, e.g. anthropic or openai",
+    ),
+    accessGroup: str | None = fastapi.Query(
+        None,
+        description="Filter to deployments in this model access group",
+    ),
+    directAccess: bool = fastapi.Query(
+        False,
+        description="Only deployments the caller can use without a team; needs include_team_models=true",
+    ),
 ):
     """
     Paginated model metadata for proxy deployments (pricing, provider, team access).
@@ -12024,6 +12044,14 @@ async def model_info_v2(
         modelId: Return a single deployment by LiteLLM model id.
         teamId: Filter to models with direct access or team membership for this team id.
         sortBy / sortOrder: Sort by model_name, created_at, updated_at, costs, or status.
+        provider: Filter to deployments routed to this provider.
+        accessGroup: Filter to deployments in this model access group.
+        directAccess: Only deployments the caller can use without a team. Needs
+            include_team_models=true, which is what marks a deployment's direct access.
+
+    The response's `provider_counts` maps each provider to its number of deployments
+    after every filter except `provider`, so a client can label provider filters, and
+    each row's `provider` is the one it is counted under.
 
     Example request:
     ```
@@ -12037,6 +12065,7 @@ async def model_info_v2(
         "data": [
             {
                 "model_name": "gpt-4",
+                "provider": "openai",
                 "litellm_params": {"model": "openai/gpt-4.1"},
                 "model_info": {
                     "id": "abc123",
@@ -12049,7 +12078,8 @@ async def model_info_v2(
         "total_count": 1,
         "current_page": 1,
         "total_pages": 1,
-        "size": 50
+        "size": 50,
+        "provider_counts": {"openai": 1}
     }
     ```
     """
@@ -12063,6 +12093,7 @@ async def model_info_v2(
             "current_page": page,
             "total_pages": 0,
             "size": size,
+            "provider_counts": {},
         }
 
     if prisma_client is None:
@@ -12076,7 +12107,7 @@ async def model_info_v2(
 
     # If modelId is provided, search for the specific model
     if modelId is not None:
-        all_models, search_total_count = await _find_model_by_id(
+        all_models, _ = await _find_model_by_id(
             model_id=modelId,
             search=search,
             llm_router=llm_router,
@@ -12092,10 +12123,10 @@ async def model_info_v2(
             all_models += [user_model]
 
         if model is not None:
-            all_models = [m for m in all_models if m["model_name"] == model]
+            all_models = [m for m in all_models if _translate_model_name_for_response(m).get("model_name") == model]
 
         # Apply search filter if provided
-        all_models, search_total_count = await _apply_search_filter_to_models(
+        all_models, _ = await _apply_search_filter_to_models(
             all_models=all_models,
             search=search or "",
             prisma_client=prisma_client,
@@ -12140,13 +12171,6 @@ async def model_info_v2(
             llm_router=llm_router,
             user_api_key_dict=user_api_key_dict,
         )
-        # Update search_total_count after teamId filter is applied
-        search_total_count = len(all_models)
-
-    # If modelId was provided, update search_total_count after filters are applied
-    # to ensure pagination reflects the final filtered result (0 or 1)
-    if modelId is not None:
-        search_total_count = len(all_models)
 
     # Apply sorting before pagination
     if sortBy:
@@ -12174,19 +12198,28 @@ async def model_info_v2(
         user_api_key_dict=user_api_key_dict,
     )
 
-    # Update total count to include agents
-    search_total_count = len(all_models)
+    filtered = apply_model_info_filters(
+        all_models,
+        ModelInfoFilter(
+            provider=provider or None,
+            access_group=accessGroup or None,
+            direct_access_only=directAccess is True,
+        ),
+    )
 
     # Translate `model_name` to the public name for team-scoped rows.
-    all_models = [_translate_model_name_for_response(m) for m in all_models]
+    all_models = [{**_translate_model_name_for_response(m), "provider": provider} for m, provider in filtered.matches]
 
-    return _paginate_models_response(
-        all_models=all_models,
-        page=page,
-        size=size,
-        total_count=search_total_count,
-        search=search,
-    )
+    return {
+        **_paginate_models_response(
+            all_models=all_models,
+            page=page,
+            size=size,
+            total_count=len(all_models),
+            search=search,
+        ),
+        "provider_counts": filtered.provider_counts,
+    }
 
 
 @router.get(
@@ -16261,6 +16294,7 @@ app.include_router(ui_sso_router)
 app.include_router(organization_router)
 app.include_router(customer_router)
 app.include_router(spend_management_router)
+app.include_router(live_activity_router)
 app.include_router(caching_router)
 app.include_router(analytics_router)
 app.include_router(callback_management_endpoints_router)

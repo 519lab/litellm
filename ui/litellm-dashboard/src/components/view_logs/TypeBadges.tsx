@@ -3,6 +3,9 @@
  * Used in the request logs table and session type column.
  */
 
+export const TYPE_BADGE =
+  "inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[11px] font-medium whitespace-nowrap";
+
 export const SparkleIcon = ({ size = 12 }: { size?: number }) => (
   <svg
     width={size}
@@ -13,7 +16,7 @@ export const SparkleIcon = ({ size = 12 }: { size?: number }) => (
     strokeWidth="2"
     strokeLinecap="round"
     strokeLinejoin="round"
-    className="shrink-0 text-gray-400"
+    className="shrink-0 opacity-70"
   >
     <path d="M12 3l1.912 5.813a2 2 0 0 0 1.275 1.275L21 12l-5.813 1.912a2 2 0 0 0-1.275 1.275L12 21l-1.912-5.813a2 2 0 0 0-1.275-1.275L3 12l5.813-1.912a2 2 0 0 0 1.275-1.275L12 3z" />
   </svg>
@@ -58,21 +61,21 @@ export const AgentIcon = ({ size = 12 }: { size?: number }) => (
 );
 
 export const LlmBadge = ({ count }: { count?: number }) => (
-  <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-blue-50 text-blue-700 border border-blue-200 rounded-full text-[11px] font-medium whitespace-nowrap">
+  <span className={`${TYPE_BADGE} border-primary/30 bg-primary/10 text-primary`}>
     <SparkleIcon />
     {count != null ? count : "LLM"}
   </span>
 );
 
 export const McpBadge = ({ count }: { count?: number }) => (
-  <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-amber-50 text-amber-700 border border-amber-200 rounded-full text-[11px] font-medium whitespace-nowrap">
+  <span className={`${TYPE_BADGE} border-warn/30 bg-warn/10 text-warn`}>
     <WrenchIcon />
     {count != null ? count : "MCP"}
   </span>
 );
 
 export const AgentBadge = ({ count }: { count?: number }) => (
-  <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-violet-50 text-violet-700 border border-violet-200 rounded-full text-[11px] font-medium whitespace-nowrap">
+  <span className={`${TYPE_BADGE} border-accent-2/30 bg-accent-2/10 text-accent-2`}>
     <AgentIcon />
     {count != null ? count : "Agent"}
   </span>
