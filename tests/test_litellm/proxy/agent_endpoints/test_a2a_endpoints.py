@@ -1422,7 +1422,7 @@ async def test_send_message_pascal_case_routes_to_asend_message():
 
 
 def test_normalize_response_wraps_flat_message_result_for_1_0():
-    from litellm.proxy.a2a.version_convert import normalize_jsonrpc_response
+    from litellm.proxy.a2a_gateway.version_convert import normalize_jsonrpc_response
 
     wire_response = {
         "jsonrpc": "2.0",
@@ -1444,7 +1444,7 @@ def test_normalize_response_wraps_flat_message_result_for_1_0():
 
 
 def test_normalize_response_keeps_wire_format_for_0_3():
-    from litellm.proxy.a2a.version_convert import normalize_jsonrpc_response
+    from litellm.proxy.a2a_gateway.version_convert import normalize_jsonrpc_response
 
     wire_response = {
         "jsonrpc": "2.0",

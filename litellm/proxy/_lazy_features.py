@@ -98,7 +98,7 @@ LAZY_FEATURES: Tuple[LazyFeature, ...] = (
     ),
     LazyFeature(
         name="a2a_registration",
-        module_path="litellm.proxy.a2a.endpoints",
+        module_path="litellm.proxy.a2a_gateway.endpoints",
         path_prefixes=("/v1/a2a/discover",),
     ),
     LazyFeature(

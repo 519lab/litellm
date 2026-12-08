@@ -9,13 +9,13 @@
     "limit": 330
   },
   "reportAttributeAccessIssue": {
-    "limit": 516
+    "limit": 515
   },
   "reportCallIssue": {
     "limit": 124
   },
   "reportConstantRedefinition": {
-    "limit": 59
+    "limit": 57
   },
   "reportDeprecated": {
     "limit": 326
@@ -111,7 +111,7 @@
     "limit": 20402
   },
   "reportUnknownVariableType": {
-    "limit": 32140
+    "limit": 32139
   },
   "reportUnnecessaryCast": {
     "limit": 177
