@@ -9,6 +9,8 @@ release a version is based on is the `version` in `pyproject.toml`.
 
 ## [Unreleased]
 
+## [3.1.1] - 2026-12-08
+
 ### Fixed
 - Invalid `message/send` and `message/stream` params on the A2A invoke endpoint are answered with the JSON-RPC standard message `Invalid params` (code -32602) instead of the validator's exception text, which echoed the submitted values back. `/guardrails/validate_blocked_words_file` reports a YAML syntax error by line and column instead of PyYAML's message, which quoted the uploaded file. The cookbook's `claude-agent-sdk` requirement and a test fixture's Pillow floor are raised to versions without known advisories (#179)
 - A2A `message/send` and `message/stream` calls no longer fail with HTTP 500 when the proxy is started as `python litellm/proxy/proxy_cli.py` (the documented development command) or through `litellm/proxy/start.sh`. Running the file as a script put `litellm/proxy/` first on the import path, where the proxy's own `a2a` package hid the a2a-sdk package; that package is now `litellm.proxy.a2a_gateway`, and a test fails if any module directly under `litellm/proxy/` takes the name of another importable top-level package. Proxies started with the `litellm` command, as the Docker images and deployments do, were not affected (#181)
