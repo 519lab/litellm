@@ -226,7 +226,7 @@ generate_prisma_client() {
 
 report() {
   say "Installed $(git -C "$DIR" describe --tags --always) ($(git -C "$DIR" rev-parse --short HEAD)) into $VENV"
-  "$VENV/bin/python" - << 'PY'
+  "$VENV/bin/python" -I - << 'PY'
 import importlib.metadata
 
 import litellm
