@@ -160,10 +160,10 @@ def plan_soft_budget_emails(
 
 def _crossed_thresholds(info: CallInfo, default_fraction: float) -> tuple[tuple[int, tuple[str, ...]], ...]:
     max_budget = info.max_budget
-    if max_budget is None or max_budget <= 0 or info.spend >= max_budget:
+    if max_budget is None or max_budget <= 0:
         return ()
     if not info.max_budget_alert_emails:
-        if info.spend < max_budget * default_fraction:
+        if info.spend < max_budget * default_fraction or info.spend >= max_budget:
             return ()
         return ((round(default_fraction * 100), ()),)
     numeric = sorted(

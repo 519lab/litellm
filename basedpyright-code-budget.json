@@ -1,6 +1,6 @@
 {
   "reportAny": {
-    "limit": 37472
+    "limit": 37470
   },
   "reportArgumentType": {
     "limit": 2704
@@ -24,7 +24,7 @@
     "limit": 42
   },
   "reportExplicitAny": {
-    "limit": 10387
+    "limit": 10386
   },
   "reportFunctionMemberAccess": {
     "limit": 11
@@ -60,7 +60,7 @@
     "limit": 15902
   },
   "reportMissingTypeStubs": {
-    "limit": 36
+    "limit": 31
   },
   "reportOperatorIssue": {
     "limit": 0
@@ -84,7 +84,7 @@
     "limit": 77
   },
   "reportPrivateUsage": {
-    "limit": 2436
+    "limit": 2435
   },
   "reportRedeclaration": {
     "limit": 12
@@ -117,7 +117,7 @@
     "limit": 177
   },
   "reportUnnecessaryComparison": {
-    "limit": 1022
+    "limit": 1021
   },
   "reportUnnecessaryContains": {
     "limit": 7

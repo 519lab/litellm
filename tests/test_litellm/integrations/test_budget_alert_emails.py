@@ -240,3 +240,15 @@ def test_builder_requires_smtp_host(monkeypatch):
     assert build_smtp_budget_alert_emailer(cache=DualCache()) is None
     monkeypatch.setenv("SMTP_HOST", "smtp.invalid")
     assert isinstance(build_smtp_budget_alert_emailer(cache=DualCache()), BudgetAlertEmailer)
+
+
+@pytest.mark.asyncio
+async def test_multi_threshold_100_percent_alert_fires_when_budget_is_reached():
+    transport = RecordingTransport()
+    emailer = make_emailer(transport)
+    info = key_info(spend=10.0, max_budget_alert_emails={"100": ["finance@corp.invalid"]})
+
+    sent = await emailer.budget_alerts("max_budget_alert", info)
+
+    assert sent == 1
+    assert transport.sent[0].subject == "Budget alert: 100% of maximum budget reached"
