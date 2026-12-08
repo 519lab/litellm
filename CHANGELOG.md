@@ -9,6 +9,9 @@ release a version is based on is the `version` in `pyproject.toml`.
 
 ## [Unreleased]
 
+### Fixed
+- `scripts/install.sh` reports the package it installed. Its closing check (the `litellm` version, the file it was imported from, and whether the native extension loaded) ran Python with the current directory first on the import path, so run from inside a clone of the repository, as the README shows, it described the clone instead of the install and could report a working native extension that the install did not have. The check now runs isolated from the current directory (#186)
+
 ### Docs
 - The README's install steps work on a fresh machine: they ran `scripts/install.sh --dry-run` first, which only previews an upgrade and refuses a directory with no install yet, and they pinned v3.1.0. The install command now takes the latest release, with `--ref` and `--dry-run` described for pinning and upgrades. The licensing section says budget alert emails are MIT code since v3.1.1 and that removing `enterprise/` comes next as a major release, and the feature list describes the budget alert emails and when they fire (#186)
 
