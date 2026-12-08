@@ -8,13 +8,13 @@ A2A registration helpers for the LiteLLM proxy.
 - ``endpoints``: FastAPI routes that wire the above into the proxy.
 """
 
-from litellm.proxy.a2a.agent_card import (
+from litellm.proxy.a2a_gateway.agent_card import (
     LITELLM_A2A_PROTOCOL_VERSION,
     LITELLM_SECURITY_SCHEMES,
     LITELLM_SECURITY_REQUIREMENTS,
     merge_agent_card,
 )
-from litellm.proxy.a2a.discovery import (
+from litellm.proxy.a2a_gateway.discovery import (
     AGENT_CARD_WELL_KNOWN_PATHS,
     fetch_well_known_card,
 )

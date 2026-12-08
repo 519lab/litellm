@@ -22,7 +22,7 @@ from pydantic import ValidationError
 from litellm._logging import verbose_proxy_logger
 from litellm.litellm_core_utils.url_utils import SSRFError, validate_url
 from litellm.proxy._types import UserAPIKeyAuth
-from litellm.proxy.a2a.version_convert import (
+from litellm.proxy.a2a_gateway.version_convert import (
     A2AVersion,
     normalize_agent_card,
     normalize_jsonrpc_response,

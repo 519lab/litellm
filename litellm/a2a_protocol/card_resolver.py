@@ -19,10 +19,7 @@ PREV_AGENT_CARD_WELL_KNOWN_PATH: str = "/.well-known/agent.json"
 
 try:
     from a2a.client import A2ACardResolver as _A2ACardResolver  # type: ignore[no-redef]
-    from a2a.utils.constants import (  # type: ignore[no-redef]
-        AGENT_CARD_WELL_KNOWN_PATH,
-        PREV_AGENT_CARD_WELL_KNOWN_PATH,
-    )
+    from a2a.utils.constants import AGENT_CARD_WELL_KNOWN_PATH  # type: ignore[no-redef]
 except ImportError:
     pass
 
