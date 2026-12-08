@@ -14,7 +14,7 @@ import pytest
 from fastapi import HTTPException
 
 import litellm
-from litellm.proxy._types import AlertType, CallInfo
+from litellm.proxy._types import AlertType, CallInfo, Litellm_EntityType
 
 
 # ---------------------------------------------------------------------------
@@ -124,6 +124,64 @@ async def test_budget_alerts_soft_budget_with_alert_emails_bypasses_global(proxy
     await proxy_logging.budget_alerts(type="soft_budget", user_info=info)
     proxy_logging.email_logging_instance.budget_alerts.assert_called_once()
     proxy_logging.slack_alerting_instance.budget_alerts.assert_not_called()
+
+
+class _CapturingSMTP:
+    sent: list = []
+
+    def __init__(self, host: str, port: int) -> None:
+        pass
+
+    def __enter__(self) -> "_CapturingSMTP":
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        return None
+
+    def starttls(self, context: object) -> None:
+        return None
+
+    def login(self, user: str, password: str) -> None:
+        return None
+
+    def send_message(self, msg: Any, from_addr: str, to_addrs: str) -> None:
+        _CapturingSMTP.sent.append((to_addrs, msg["Subject"]))
+
+
+@pytest.mark.asyncio
+async def test_budget_alerts_email_sent_over_smtp_once_per_window(monkeypatch, mock_callbacks_disabled):
+    from litellm.integrations.budget_alert_emails import BudgetAlertEmailer
+    from litellm.proxy.common_utils.user_api_key_cache import UserApiKeyCache
+    from litellm.proxy.utils import ProxyLogging
+
+    monkeypatch.setenv("SMTP_HOST", "smtp.invalid")
+    monkeypatch.setenv("SMTP_SENDER_EMAIL", "proxy@corp.invalid")
+    monkeypatch.setattr("smtplib.SMTP", _CapturingSMTP)
+    monkeypatch.setattr(_CapturingSMTP, "sent", [])
+    proxy_logging = ProxyLogging(user_api_key_cache=UserApiKeyCache())
+    proxy_logging.alerting = ["email"]
+    info = CallInfo(
+        token="hashed-key",
+        spend=6.0,
+        soft_budget=5.0,
+        user_id="u1",
+        user_email="owner@corp.invalid",
+        event_group=Litellm_EntityType.KEY,
+    )
+
+    await proxy_logging.budget_alerts(type="soft_budget", user_info=info)
+    await proxy_logging.budget_alerts(type="soft_budget", user_info=info)
+
+    assert isinstance(proxy_logging.email_logging_instance, BudgetAlertEmailer)
+    assert _CapturingSMTP.sent == [("owner@corp.invalid", "Budget alert: soft budget of $5.00 crossed")]
+
+
+def test_no_budget_alert_emailer_without_smtp_host(monkeypatch, mock_callbacks_disabled):
+    from litellm.proxy.common_utils.user_api_key_cache import UserApiKeyCache
+    from litellm.proxy.utils import ProxyLogging
+
+    monkeypatch.delenv("SMTP_HOST", raising=False)
+    assert ProxyLogging(user_api_key_cache=UserApiKeyCache()).email_logging_instance is None
 
 
 @pytest.mark.asyncio

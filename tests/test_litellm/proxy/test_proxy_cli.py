@@ -2073,3 +2073,45 @@ class TestWorkerStartupHooks:
 
         assert _dummy_hook_called is True, "First hook was not called"
         assert _dummy_async_hook_called is True, "Second hook was not called"
+
+
+def test_proxy_dir_modules_do_not_shadow_top_level_packages():
+    import importlib.util
+
+    proxy_dir = Path(__file__).resolve().parents[3] / "litellm" / "proxy"
+    names = sorted(
+        {
+            child.stem if child.suffix == ".py" else child.name
+            for child in proxy_dir.iterdir()
+            if (child.suffix == ".py" or (child / "__init__.py").exists()) and child.name != "__init__.py"
+        }
+    )
+    other_paths = [p for p in sys.path if p and Path(p).resolve() != proxy_dir]
+    with patch.object(sys, "path", other_paths):
+        specs = {name: importlib.util.find_spec(name) for name in names}
+    shadowed = sorted(
+        name
+        for name, spec in specs.items()
+        if spec is not None
+        and spec.origin is not None
+        and Path(spec.origin).resolve().parent != (proxy_dir / name).resolve()
+        and Path(spec.origin).resolve() != (proxy_dir / f"{name}.py").resolve()
+    )
+    assert shadowed == [], (
+        f"Running `python litellm/proxy/proxy_cli.py` puts {proxy_dir} first on sys.path, "
+        f"so these proxy modules would hide the top-level packages of the same name: {shadowed}"
+    )
+
+
+def test_a2a_protocol_imports_with_proxy_dir_first_on_sys_path():
+    import subprocess
+
+    proxy_dir = Path(__file__).resolve().parents[3] / "litellm" / "proxy"
+    result = subprocess.run(
+        [sys.executable, "-c", "import litellm.a2a_protocol"],
+        cwd=proxy_dir,
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    assert result.returncode == 0, result.stderr[-2000:]

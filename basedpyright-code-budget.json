@@ -1,6 +1,6 @@
 {
   "reportAny": {
-    "limit": 37474
+    "limit": 37470
   },
   "reportArgumentType": {
     "limit": 2704
@@ -9,13 +9,13 @@
     "limit": 330
   },
   "reportAttributeAccessIssue": {
-    "limit": 516
+    "limit": 515
   },
   "reportCallIssue": {
     "limit": 124
   },
   "reportConstantRedefinition": {
-    "limit": 59
+    "limit": 57
   },
   "reportDeprecated": {
     "limit": 326
@@ -24,7 +24,7 @@
     "limit": 42
   },
   "reportExplicitAny": {
-    "limit": 10388
+    "limit": 10386
   },
   "reportFunctionMemberAccess": {
     "limit": 11
@@ -60,7 +60,7 @@
     "limit": 15902
   },
   "reportMissingTypeStubs": {
-    "limit": 41
+    "limit": 31
   },
   "reportOperatorIssue": {
     "limit": 0
@@ -84,7 +84,7 @@
     "limit": 77
   },
   "reportPrivateUsage": {
-    "limit": 2437
+    "limit": 2435
   },
   "reportRedeclaration": {
     "limit": 12
@@ -111,13 +111,13 @@
     "limit": 20402
   },
   "reportUnknownVariableType": {
-    "limit": 32140
+    "limit": 32139
   },
   "reportUnnecessaryCast": {
     "limit": 177
   },
   "reportUnnecessaryComparison": {
-    "limit": 1022
+    "limit": 1021
   },
   "reportUnnecessaryContains": {
     "limit": 7

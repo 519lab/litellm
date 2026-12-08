@@ -1,6 +1,6 @@
 """Tests for the fork installer ``scripts/install.sh`` and ``scripts/create_litellm_branch.sh``.
 
-The installer installs 519lab/litellm releases, so these tests pin the parts that decide what gets installed:
+The installer installs 519lab/unlitelm releases, so these tests pin the parts that decide what gets installed:
 which tag ``latest`` means, how the checkout reaches the requested ref (by fork URL, never by a possibly stale
 remote name), the refusals that protect a live checkout, and the checksum gate on the uv download. Everything
 runs offline against local bare repositories and ``file://`` downloads; the full sync is exercised by hand

@@ -780,3 +780,54 @@ def test_input_items_query_params_are_parsed():
         "limit": 5,
         "include": ["a", "b"],
     }
+
+
+class _RecordingObjectStore:
+    def __init__(self) -> None:
+        self.stored: list = []
+
+    async def store_unified_object_id(self, **kwargs) -> None:
+        self.stored.append(kwargs["unified_object_id"])
+
+
+async def _call_background_responses(managed_files_hook, monkeypatch):
+    import sys
+
+    import litellm.proxy.proxy_server as proxy_server
+    from litellm.proxy.common_request_processing import ProxyBaseLLMRequestProcessing
+    from litellm.proxy.response_api_endpoints.endpoints import responses_api
+    from litellm.types.llms.openai import ResponsesAPIResponse
+
+    monkeypatch.setitem(sys.modules, "litellm_enterprise", None)
+    monkeypatch.setitem(sys.modules, "litellm_enterprise.proxy.hooks.managed_files", None)
+    queued = ResponsesAPIResponse(id="resp_bg_1", created_at=1, model="gpt-4o", object="response", output=[], status="queued")
+    queued._hidden_params = {"model_id": "deployment-1"}
+    body = {"model": "gpt-4o", "input": "hi", "background": True}
+    with (
+        patch.object(proxy_server, "_read_request_body", new=AsyncMock(return_value=body)),
+        patch.object(ProxyBaseLLMRequestProcessing, "base_process_llm_request", new=AsyncMock(return_value=queued)),
+        patch.object(proxy_server, "proxy_logging_obj") as mock_logging,
+        patch.object(proxy_server, "llm_router", new=MagicMock()),
+        patch.object(proxy_server, "native_background_mode", new=None),
+        patch.object(proxy_server, "polling_via_cache_enabled", new=False),
+    ):
+        mock_logging.get_proxy_hook = MagicMock(return_value=managed_files_hook)
+        return await responses_api(request=MagicMock(), fastapi_response=MagicMock(), user_api_key_dict=MagicMock())
+
+
+@pytest.mark.asyncio
+async def test_background_response_returned_without_managed_files_hook(monkeypatch):
+    response = await _call_background_responses(None, monkeypatch)
+
+    assert response.id == "resp_bg_1"
+    assert response.status == "queued"
+
+
+@pytest.mark.asyncio
+async def test_background_response_stored_when_managed_files_hook_present(monkeypatch):
+    store = _RecordingObjectStore()
+
+    response = await _call_background_responses(store, monkeypatch)
+
+    assert response.id == "resp_bg_1"
+    assert store.stored == ["resp_bg_1"]

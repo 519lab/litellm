@@ -3612,6 +3612,15 @@ async def _virtual_key_multi_budget_check(
             )
 
 
+async def _current_key_spend(valid_token: UserAPIKeyAuth) -> float:
+    from litellm.proxy.proxy_server import get_current_spend
+
+    return await get_current_spend(
+        counter_key=f"spend:key:{valid_token.token}",
+        fallback_spend=valid_token.spend or 0.0,
+    )
+
+
 async def _virtual_key_soft_budget_check(
     valid_token: UserAPIKeyAuth,
     proxy_logging_obj: ProxyLogging,
@@ -3622,16 +3631,19 @@ async def _virtual_key_soft_budget_check(
 
     """
 
-    if valid_token.soft_budget and valid_token.spend >= valid_token.soft_budget:
+    if not valid_token.soft_budget:
+        return
+    spend = await _current_key_spend(valid_token)
+    if spend >= valid_token.soft_budget:
         verbose_proxy_logger.debug(
             "Crossed Soft Budget for token %s, spend %s, soft_budget %s",
             valid_token.token,
-            valid_token.spend,
+            spend,
             valid_token.soft_budget,
         )
         call_info = CallInfo(
             token=valid_token.token,
-            spend=valid_token.spend,
+            spend=spend,
             max_budget=valid_token.max_budget,
             soft_budget=valid_token.soft_budget,
             user_id=valid_token.user_id,
@@ -3704,7 +3716,10 @@ async def _virtual_key_max_budget_alert_check(
 
     """
 
-    if valid_token.max_budget is not None and valid_token.spend is not None and valid_token.spend > 0:
+    if valid_token.max_budget is None:
+        return
+    spend = await _current_key_spend(valid_token)
+    if spend > 0:
         owner_email = user_obj.user_email if user_obj else None
         alert_email_config: Optional[Dict[str, List[str]]] = _merge_budget_alert_email_configs(
             global_cfg=litellm.default_key_max_budget_alert_emails,
@@ -3717,12 +3732,12 @@ async def _virtual_key_max_budget_alert_check(
                 (int(k) for k in alert_email_config if k.isdigit()),
                 default=None,
             )
-            if min_pct is None or valid_token.spend < valid_token.max_budget * (min_pct / 100.0):
+            if min_pct is None or spend < valid_token.max_budget * (min_pct / 100.0):
                 return
 
             call_info = CallInfo(
                 token=valid_token.token,
-                spend=valid_token.spend,
+                spend=spend,
                 max_budget=valid_token.max_budget,
                 soft_budget=valid_token.soft_budget,
                 user_id=valid_token.user_id,
@@ -3744,17 +3759,17 @@ async def _virtual_key_max_budget_alert_check(
             # Old path: existing single 80% threshold — completely unchanged
             alert_threshold = valid_token.max_budget * EMAIL_BUDGET_ALERT_MAX_SPEND_ALERT_PERCENTAGE
 
-            if valid_token.spend >= alert_threshold and valid_token.spend < valid_token.max_budget:
+            if spend >= alert_threshold and spend < valid_token.max_budget:
                 verbose_proxy_logger.debug(
                     "Reached Max Budget Alert Threshold for token %s, spend %s, max_budget %s, alert_threshold %s",
                     valid_token.token,
-                    valid_token.spend,
+                    spend,
                     valid_token.max_budget,
                     alert_threshold,
                 )
                 call_info = CallInfo(
                     token=valid_token.token,
-                    spend=valid_token.spend,
+                    spend=spend,
                     max_budget=valid_token.max_budget,
                     soft_budget=valid_token.soft_budget,
                     user_id=valid_token.user_id,
