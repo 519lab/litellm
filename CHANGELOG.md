@@ -1,6 +1,6 @@
 # Changelog
 
-Changes to this fork (`519lab/litellm`, formerly `ggrace519/litellm`) on top of upstream LiteLLM. Entries accumulate
+Changes to this fork (`519lab/unlitelm`, formerly `519lab/litellm` and before that `ggrace519/litellm`) on top of upstream LiteLLM. Entries accumulate
 under Unreleased on `develop`. Once CI passes on `develop`, the `version` job of `.github/workflows/promote.yml` opens a
 `chore(release): roll changelog into X.Y.Z` pull request that moves them under the next dated version heading; merging
 it lets the promotion pull request open, and merging that tags `vX.Y.Z` on `main` and publishes a GitHub release with
@@ -15,6 +15,8 @@ release a version is based on is the `version` in `pyproject.toml`.
 ### Fixed
 - Key soft budget and max budget alerts fire on the request after a key's spend crosses the threshold. They compared the cached key object's spend, which stopped being updated after each request once spend moved to the `spend:key:*` counters, so an alert waited for the cached key to expire and reload from the database (and on a lightly used key could be missed until the next proxy restart). They now read the same spend counter that budget enforcement uses. A `max_budget_alert_emails` threshold of `100` now also sends its email on the request that reaches the budget (#186)
 - The `generic_api` callback works when the `litellm_enterprise` package is not installed. Its MIT logger was imported inside the same try block as the enterprise loggers, so without that package the callback silently resolved to a no-op logger. A `background=true` Responses API call likewise no longer fails with HTTP 500 after the job was already created upstream when that package is missing; the response is returned and storing it as a managed object is skipped (#186)
+- The fork is now published as UnLiteLM, and the repository moved from `519lab/litellm` to `519lab/unlitelm`. GitHub redirects the old URL for clones, fetches and the API, so existing checkouts and the installer in earlier releases keep working, but new links and the installer's default `LITELLM_FORK_URL` use the new name. The README now opens with a notice that this is an unofficial fork of LiteLLM, not affiliated with BerriAI, in place of upstream's title, badges, deploy buttons and adopter logos. The Python package is still `litellm`
+- The README is rewritten for UnLiteLM instead of carrying upstream's: what the fork adds, the state of the BerriAI-licensed `enterprise/` code and its removal, installing a release with `scripts/install.sh`, a quick start, building with Docker, development, releases and where to report issues. It says plainly that the fork publishes no Docker images or PyPI packages, and that the Helm chart, Terraform modules and `render.yaml` still default to upstream's images. The proxy's startup banner and the "Give Feedback / Get Help" line printed on provider errors now link to this repository's issues instead of upstream's, and the root `docker-compose.yml` tags the image it builds `unlitelm:local` instead of upstream's `docker.litellm.ai/berriai/litellm:main-stable`, so a pull can no longer swap in upstream's image. `tests/documentation_tests/test_readme_providers.py`, which no CI job ran and which checked the upstream provider table this README no longer carries, is removed
 
 ## [3.1.1] - 2026-12-08
 

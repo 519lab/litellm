@@ -7,6 +7,7 @@ import httpx
 
 import litellm
 from litellm._logging import _ENABLE_SECRET_REDACTION, _redact_string, verbose_logger
+from litellm.constants import ISSUE_TRACKER_NEW_ISSUE_URL
 from litellm.litellm_core_utils.secret_redaction import redact_string
 from litellm.types.utils import LlmProviders
 
@@ -2174,7 +2175,7 @@ def exception_type(  # type: ignore
     if litellm.suppress_debug_info is False:
         print()  # noqa: T201
         print(  # noqa: T201
-            "\033[1;31mGive Feedback / Get Help: https://github.com/BerriAI/litellm/issues/new\033[0m"
+            f"\033[1;31mGive Feedback / Get Help: {ISSUE_TRACKER_NEW_ISSUE_URL}\033[0m"
         )
         print(  # noqa: T201
             "LiteLLM.Info: If you need to debug this error, use `litellm._turn_on_debug()'."

@@ -57,6 +57,7 @@ from litellm.constants import (
     DEFAULT_SHARED_HEALTH_CHECK_LOCK_TTL,
     DEFAULT_SHARED_HEALTH_CHECK_TTL,
     DEFAULT_SLACK_ALERTING_THRESHOLD,
+    ISSUE_TRACKER_NEW_ISSUE_URL,
     LITELLM_EMBEDDING_PROVIDERS_SUPPORTING_INPUT_ARRAY_OF_TOKENS,
     LITELLM_SETTINGS_SAFE_DB_OVERRIDES,
     LITELLM_UI_ALLOW_HEADERS,
@@ -195,17 +196,17 @@ def generate_feedback_box():
     print("\033[1;37m" + "#" + " " * box_width + "#\033[0m")  # noqa: T201
     print("\033[1;37m" + "# {:^59} #\033[0m".format(message))  # noqa: T201
     print(  # noqa: T201
-        "\033[1;37m" + "# {:^59} #\033[0m".format("https://github.com/BerriAI/litellm/issues/new")
+        "\033[1;37m" + "# {:^59} #\033[0m".format(ISSUE_TRACKER_NEW_ISSUE_URL)
     )
     print("\033[1;37m" + "#" + " " * box_width + "#\033[0m")  # noqa: T201
     print("\033[1;37m" + "#" + "-" * box_width + "#\033[0m")  # noqa: T201
     print()  # noqa: T201
-    print(" Thank you for using LiteLLM! - Krrish & Ishaan")  # noqa: T201
+    print(" Thank you for using UnLiteLM!")  # noqa: T201
     print()  # noqa: T201
     print()  # noqa: T201
     print()  # noqa: T201
     print(  # noqa: T201
-        "\033[1;31mGive Feedback / Get Help: https://github.com/BerriAI/litellm/issues/new\033[0m"
+        f"\033[1;31mGive Feedback / Get Help: {ISSUE_TRACKER_NEW_ISSUE_URL}\033[0m"
     )
     print()  # noqa: T201
     print()  # noqa: T201
@@ -273,9 +274,9 @@ from litellm.proxy.auth.auth_utils import (
     is_request_body_safe,
     warn_once_if_custom_auth_skips_common_checks,
 )
+from litellm.proxy.auth.fallback_model_access import router_fallback_access_check
 from litellm.proxy.auth.handle_jwt import JWTHandler
 from litellm.proxy.auth.litellm_license import LicenseCheck
-from litellm.proxy.auth.fallback_model_access import router_fallback_access_check
 from litellm.proxy.auth.model_checks import (
     expand_wildcard_deployments_for_model_info,
     get_all_fallbacks,
@@ -375,15 +376,10 @@ from litellm.proxy.management_endpoints.common_utils import (
     _user_has_admin_view,
     admin_can_invite_user,
 )
-from litellm.proxy.management_endpoints.model_info_filters import (
-    ModelInfoFilter,
-    apply_model_info_filters,
-)
-from litellm.proxy.management_endpoints.session_endpoints import (
-    router as session_management_router,
-)
 from litellm.proxy.management_endpoints.coordination_redis_endpoints import (
     get_persisted_coordination_redis_settings,
+)
+from litellm.proxy.management_endpoints.coordination_redis_endpoints import (
     router as coordination_redis_settings_router,
 )
 from litellm.proxy.management_endpoints.cost_tracking_settings import (
@@ -412,6 +408,10 @@ from litellm.proxy.management_endpoints.key_management_endpoints import (
 from litellm.proxy.management_endpoints.model_access_group_management_endpoints import (
     router as model_access_group_management_router,
 )
+from litellm.proxy.management_endpoints.model_info_filters import (
+    ModelInfoFilter,
+    apply_model_info_filters,
+)
 from litellm.proxy.management_endpoints.model_management_endpoints import (
     _add_model_to_db,
     _add_team_model_to_db,
@@ -425,6 +425,9 @@ from litellm.proxy.management_endpoints.organization_endpoints import (
 )
 from litellm.proxy.management_endpoints.router_settings_endpoints import (
     router as router_settings_router,
+)
+from litellm.proxy.management_endpoints.session_endpoints import (
+    router as session_management_router,
 )
 from litellm.proxy.management_endpoints.tag_management_endpoints import (
     router as tag_management_router,
