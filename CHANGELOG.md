@@ -9,6 +9,8 @@ release a version is based on is the `version` in `pyproject.toml`.
 
 ## [Unreleased]
 
+## [3.1.2] - 2026-12-08
+
 ### Fixed
 - `scripts/install.sh` reports the package it installed. Its closing check (the `litellm` version, the file it was imported from, and whether the native extension loaded) ran Python with the current directory first on the import path, so run from inside a clone of the repository, as the README shows, it described the clone instead of the install and could report a working native extension that the install did not have. The check now runs isolated from the current directory (#186)
 
