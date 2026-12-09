@@ -1,6 +1,6 @@
 # Changelog
 
-Changes to this fork (`519lab/unlitelm`, formerly `519lab/litellm` and before that `ggrace519/litellm`) on top of upstream LiteLLM. Entries accumulate
+Changes to this fork (`519lab/unlitelm`, formerly `519lab/litellm`) on top of upstream LiteLLM. Entries accumulate
 under Unreleased on `develop`. Once CI passes on `develop`, the `version` job of `.github/workflows/promote.yml` opens a
 `chore(release): roll changelog into X.Y.Z` pull request that moves them under the next dated version heading; merging
 it lets the promotion pull request open, and merging that tags `vX.Y.Z` on `main` and publishes a GitHub release with
