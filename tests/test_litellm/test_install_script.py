@@ -12,6 +12,7 @@ import os
 import platform
 import shutil
 import subprocess
+import sys
 import tarfile
 from collections.abc import Mapping
 from pathlib import Path
@@ -342,3 +343,24 @@ def test_rollback_from_a_detached_checkout_moves_to_the_older_release(
 
     assert result.returncode == 0, result.stderr
     assert _git(env, checkout, "rev-parse", "HEAD") == previous
+
+
+def test_report_describes_the_installed_package_not_one_in_the_current_directory(
+    fork: tuple[Path, Path, dict[str, str]], tmp_path: Path
+) -> None:
+    work, _, env = fork
+    _commit(env, work, "release")
+    _git(env, work, "tag", "v2.0.0")
+    venv_bin = tmp_path / "venv" / "bin"
+    venv_bin.mkdir(parents=True)
+    python = venv_bin / "python"
+    python.write_text(f'#!/bin/sh\nexec "{sys.executable}" "$@"\n')
+    python.chmod(0o755)
+    clone = tmp_path / "clone"
+    (clone / "litellm").mkdir(parents=True)
+    (clone / "litellm" / "__init__.py").write_text('raise SystemExit("imported the clone in the current directory")\n')
+
+    result = _source(env, f'DIR="{work}"; VENV="{venv_bin.parent}"; cd "{clone}" && report')
+
+    assert result.returncode == 0, result.stderr
+    assert f"from {_REPO_ROOT / 'litellm' / '__init__.py'}" in result.stdout
