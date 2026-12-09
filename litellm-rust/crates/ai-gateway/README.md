@@ -73,7 +73,7 @@ overridden at deploy time (e.g. a Render secret file mounted at the same path).
 
 ### Lean env stand-in (fallback)
 
-If the binary is built **without** `python-config` (default features), or
+If the binary is built **without** `python-config` (only `--features server`), or
 `LITELLM_CONFIG_PATH` is unset, the gateway falls back to a single-deployment
 stand-in built from the environment:
 
@@ -99,7 +99,7 @@ Worker tuning, rarely needed: `LITELLM_LOG_CHANNEL_CAPACITY` (4096),
 
 ## Build & run with Docker
 
-The image is built `--features python-config` and installs litellm **from this
+The image is built `--features server,python-config` and imports litellm **from this
 repo's source** (the config reader is newer than any PyPI release), so the build
 **context is the repo root**:
 
@@ -134,10 +134,10 @@ docker run --rm -p 4001:4001 \
 ```bash
 # config.yaml mode — needs litellm importable in the active python env
 LITELLM_CONFIG_PATH=./crates/ai-gateway/config.yaml \
-  cargo run --release -p litellm-ai-gateway --features python-config
+  cargo run --release -p litellm-ai-gateway --features server,python-config
 
 # env stand-in mode — no python, no config
-cargo run --release -p litellm-ai-gateway
+cargo run --release -p litellm-ai-gateway --features server
 ```
 
 ## Deploy on Render
