@@ -15,6 +15,7 @@ on:
       - uv.lock
       - litellm/proxy/read_model_list.py
       - litellm/proxy/proxy_server.py
+      - litellm/proxy/admin_ui_mount.py
       - .github/workflows/docker-build.yml
   schedule:
     - cron: "17 7 * * *"
@@ -70,3 +71,4 @@ jobs:
           docker logs gw > gw.log 2>&1
           cat gw.log
           grep -q 'loaded model_list from /app/config.yaml via python config reader' gw.log
+          if grep -qE 'ERROR|Traceback|config load failed' gw.log; then exit 1; fi
