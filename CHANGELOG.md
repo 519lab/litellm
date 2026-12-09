@@ -12,6 +12,9 @@ release a version is based on is the `version` in `pyproject.toml`.
 ### Fixed
 - OpenSSF Scorecard recognizes the digest-pinned base images in every Dockerfile, so the seven PinnedDependencies alerts left open after #193 close and the 22 that had been dismissed by hand as false positives no longer need dismissing. Each `FROM` reads an `ARG` whose default is pinned by sha256, which Scorecard v5.1.1 (in the `ossf/scorecard-action` v2.4.1 the workflow pinned) never resolved. The workflow moves to scorecard-action v2.6.0, which runs Scorecard v5.7.0, and the `FROM` lines are written `${NAME}` instead of `$NAME`, the only form v5.7.0 substitutes. The images built are unchanged (#198)
 
+### Docs
+- `CLAUDE.md` is rewritten as the fork's own guide. It drops upstream's customer-name, attribution and paid-proof-of-fix rules, allows a local llama.cpp model for proof of fix when the behavior is not provider-specific, keeps code comments few and on topic instead of banning them, and corrects the remote names, the `build_ui.sh` path and the feature list, which now points at this changelog. It also documents the Rust ai-gateway and its default port, which it shares with the management plane. `CONTRIBUTING.md` names ruff instead of Black as the formatter and no longer claims the agent docs run `poetry run black .` (#202)
+
 ## [3.1.3] - 2026-12-09
 
 ### Fixed
