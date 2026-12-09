@@ -9,12 +9,12 @@ ARG UV_IMAGE=ghcr.io/astral-sh/uv:0.11.7@sha256:240fb85ab0f263ef12f492d8476aa3a2
 # Pinned by digest like the other base images; bump explicitly on Node upgrades.
 ARG UI_BUILD_IMAGE=node:22.23.4-alpine3.23@sha256:6abbcf5dd6b231da109bcde1181db1d92bf78015ae1a9514d9807c1f857869db
 
-FROM $UV_IMAGE AS uvbin
+FROM ${UV_IMAGE} AS uvbin
 
 # Admin UI builder. Pinned to the build platform so the architecture-independent
 # Next.js static export compiles once natively even in a multi-arch build,
 # instead of once per target arch under QEMU.
-FROM --platform=$BUILDPLATFORM $UI_BUILD_IMAGE AS ui-builder
+FROM --platform=$BUILDPLATFORM ${UI_BUILD_IMAGE} AS ui-builder
 
 ENV NEXT_TELEMETRY_DISABLED=1 \
     npm_config_fund=false \
@@ -29,7 +29,7 @@ COPY ui/litellm-dashboard/ ./
 RUN npm run build
 
 # Builder stage
-FROM $LITELLM_BUILD_IMAGE AS builder
+FROM ${LITELLM_BUILD_IMAGE} AS builder
 
 WORKDIR /app
 USER root
@@ -94,7 +94,7 @@ RUN sed -i 's/\r$//' docker/entrypoint.sh && chmod +x docker/entrypoint.sh && \
     sed -i 's/\r$//' docker/prod_entrypoint.sh && chmod +x docker/prod_entrypoint.sh
 
 # Runtime stage
-FROM $LITELLM_RUNTIME_IMAGE AS runtime
+FROM ${LITELLM_RUNTIME_IMAGE} AS runtime
 
 USER root
 

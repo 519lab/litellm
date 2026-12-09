@@ -6,7 +6,7 @@ ARG NODE_IMAGE=node:22.23.4-alpine3.23@sha256:6abbcf5dd6b231da109bcde1181db1d92b
 ARG NGINX_IMAGE=nginx:1.30-alpine@sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3
 
 # ---------- builder ----------
-FROM $NODE_IMAGE AS builder
+FROM ${NODE_IMAGE} AS builder
 
 ENV NEXT_TELEMETRY_DISABLED=1 \
     npm_config_fund=false \
@@ -24,7 +24,7 @@ COPY ui/litellm-dashboard/ ./
 RUN npm run build
 
 # ---------- runtime ----------
-FROM $NGINX_IMAGE AS runtime
+FROM ${NGINX_IMAGE} AS runtime
 
 # Drop the upstream default :80 server; we own the config.
 RUN rm -f /etc/nginx/conf.d/default.conf

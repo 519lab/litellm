@@ -15,13 +15,13 @@ ARG RUST_IMAGE=rust:1.90-slim-bookworm@sha256:64232e656c058f4468e8d024e990acff04
 ARG PYTHON_IMAGE=python:3.11-slim-bookworm@sha256:ef56ae98435cc40d8a27020b0b32a9941515acd5840f0fba34858bb34dd362d1
 ARG UV_IMAGE=ghcr.io/astral-sh/uv:0.11.7@sha256:240fb85ab0f263ef12f492d8476aa3a2e4e1e333f7d67fbdd923d00a506a516a
 
-FROM $UV_IMAGE AS uvbin
+FROM ${UV_IMAGE} AS uvbin
 
 # ---- Chef -------------------------------------------------------------------
 # cargo-chef caches the dependency build so only the gateway crate recompiles on
 # a source-only change. python3-dev is present in every rust stage because the
 # `python-config` feature links libpython via pyo3 (even in the cook step).
-FROM $RUST_IMAGE AS chef
+FROM ${RUST_IMAGE} AS chef
 ENV PYO3_PYTHON=python3.11
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
@@ -52,7 +52,7 @@ RUN cargo build --locked --release -p litellm-ai-gateway --features server,pytho
 # ---- Runtime ----------------------------------------------------------------
 # python:3.11-slim-bookworm ships libpython3.11, matching the builder's PyO3
 # 3.11 ABI so the embedded interpreter links and imports cleanly.
-FROM $PYTHON_IMAGE AS runtime
+FROM ${PYTHON_IMAGE} AS runtime
 
 # CA certificates for outbound TLS to the OpenAI realtime endpoint.
 RUN apt-get update \
