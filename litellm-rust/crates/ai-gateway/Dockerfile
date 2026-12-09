@@ -85,7 +85,8 @@ COPY litellm-rust/crates/ai-gateway/config.yaml /app/config.yaml
 # Bind to all interfaces (Render routes to 0.0.0.0:$PORT) and load the model_list
 # from config.yaml via the embedded python config reader.
 ENV HOST=0.0.0.0 \
-    LITELLM_CONFIG_PATH=/app/config.yaml
+    LITELLM_CONFIG_PATH=/app/config.yaml \
+    DISABLE_ADMIN_UI=true
 
 # Drop to a non-root user. The realtime hot path needs no root privileges, so
 # running unprivileged limits blast radius if the process is ever compromised.
