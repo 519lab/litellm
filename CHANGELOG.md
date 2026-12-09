@@ -9,6 +9,9 @@ release a version is based on is the `version` in `pyproject.toml`.
 
 ## [Unreleased]
 
+### Fixed
+- The Rust ai-gateway image builds again. Its runtime stage ran `pip install ".[proxy]"`, which since the switch to the maturin build backend downloaded `rustup-init` unpinned and then failed because the stage has no rust bridge sources. It now installs the `proxy` extra's dependencies at the versions and hashes in `uv.lock` with `pip install --require-hashes` and imports `litellm` from the source copied into the image, as the gateway does not use the rust bridge. The image and the crate README's `cargo run` commands also build with `--features server`, which the gateway binary has required since the crates were reorganized; without it cargo built only the library and the image had no binary to copy. Its base images and those of `ui/Dockerfile` are pinned by digest like the main images, and the UI image moves from `nginx:1.27-alpine`, last rebuilt in April 2025, to `nginx:1.30-alpine`. `ui/nginx.conf` no longer lists `text/html` in `gzip_types`, which nginx compresses anyway and warned about at every start (#193)
+
 ## [3.1.2] - 2026-12-08
 
 ### Fixed

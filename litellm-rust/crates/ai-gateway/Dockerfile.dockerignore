@@ -7,17 +7,16 @@
 # touching the root `.dockerignore` used by the main litellm images.
 #
 # Strategy: ignore everything, then re-include only what the build needs:
-#   - litellm/            (pip install . needs the full package + proxy reader)
+#   - litellm/            (the package source, imported from PYTHONPATH)
 #   - litellm-rust/       (the rust workspace; Cargo.lock + crate sources)
-#   - pyproject.toml / README.md / LICENSE  (packaging metadata for pip install)
+#   - pyproject.toml / uv.lock  (the locked, hashed proxy dependencies)
 *
 
 # --- re-include the build inputs ---
 !litellm/
 !litellm-rust/
 !pyproject.toml
-!README.md
-!LICENSE
+!uv.lock
 
 # --- prune heavy / irrelevant subpaths back out of the re-included trees ---
 # Rust build artifacts (huge; regenerated in the builder).
