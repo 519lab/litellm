@@ -1,0 +1,74 @@
+name: Docker Build
+
+on:
+  pull_request:
+    branches:
+      - main
+      - develop
+      - "litellm_**"
+    paths:
+      - ui/Dockerfile
+      - ui/nginx.conf
+      - ui/litellm-dashboard/package-lock.json
+      - litellm-rust/**
+      - pyproject.toml
+      - uv.lock
+      - litellm/proxy/read_model_list.py
+      - litellm/proxy/proxy_server.py
+      - litellm/proxy/admin_ui_mount.py
+      - .github/workflows/docker-build.yml
+  schedule:
+    - cron: "17 7 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ui-image:
+    name: ui-image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build image
+        run: docker build -f ui/Dockerfile -t unlitelm-ui:ci .
+
+      - name: Check nginx config and serve the app
+        run: |
+          docker run --rm --entrypoint nginx unlitelm-ui:ci -t 2>&1 | tee nginx-t.log
+          if grep -qE '\[(warn|emerg)\]' nginx-t.log; then exit 1; fi
+          docker run -d --name ui -p 127.0.0.1:3000:3000 unlitelm-ui:ci
+          curl -fsS --retry 10 --retry-delay 1 --retry-all-errors -o /dev/null http://127.0.0.1:3000/
+
+  ai-gateway-image:
+    name: ai-gateway-image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build image
+        run: docker build -f litellm-rust/crates/ai-gateway/Dockerfile -t unlitelm-ai-gateway:ci .
+
+      - name: Start the gateway and load config.yaml
+        run: |
+          docker run -d --name gw -p 127.0.0.1:4001:4001 \
+            -e LITELLM_MASTER_KEY=sk-ci -e OPENAI_API_KEY=sk-ci unlitelm-ai-gateway:ci
+          curl -fsS --retry 30 --retry-delay 1 --retry-all-errors -o /dev/null http://127.0.0.1:4001/health/readiness
+          docker logs gw > gw.log 2>&1
+          cat gw.log
+          grep -q 'loaded model_list from /app/config.yaml via python config reader' gw.log
+          if grep -qE 'ERROR|Traceback|config load failed' gw.log; then exit 1; fi

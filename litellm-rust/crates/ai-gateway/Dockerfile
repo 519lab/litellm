@@ -11,11 +11,17 @@
 # OPENAI_API_KEY referenced by config.yaml, etc.) is injected as environment
 # variables at deploy time.
 
+ARG RUST_IMAGE=rust:1.90-slim-bookworm@sha256:64232e656c058f4468e8d024e990acff04f0fd5a5c0a88a574dc37773d7325c9
+ARG PYTHON_IMAGE=python:3.11-slim-bookworm@sha256:ef56ae98435cc40d8a27020b0b32a9941515acd5840f0fba34858bb34dd362d1
+ARG UV_IMAGE=ghcr.io/astral-sh/uv:0.11.7@sha256:240fb85ab0f263ef12f492d8476aa3a2e4e1e333f7d67fbdd923d00a506a516a
+
+FROM $UV_IMAGE AS uvbin
+
 # ---- Chef -------------------------------------------------------------------
 # cargo-chef caches the dependency build so only the gateway crate recompiles on
 # a source-only change. python3-dev is present in every rust stage because the
 # `python-config` feature links libpython via pyo3 (even in the cook step).
-FROM rust:1.90-slim-bookworm AS chef
+FROM $RUST_IMAGE AS chef
 ENV PYO3_PYTHON=python3.11
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
@@ -36,17 +42,17 @@ FROM chef AS builder
 # whenever only gateway source changes.
 COPY --from=planner /build/litellm-rust/recipe.json recipe.json
 RUN cargo chef cook --locked --release \
-        -p litellm-ai-gateway --features python-config \
+        -p litellm-ai-gateway --features server,python-config \
         --recipe-path recipe.json
 # Now copy the real sources and build the gateway binary. Deps are already cooked
 # above, so this step only recompiles the gateway crate.
 COPY litellm-rust/ .
-RUN cargo build --locked --release -p litellm-ai-gateway --features python-config
+RUN cargo build --locked --release -p litellm-ai-gateway --features server,python-config
 
 # ---- Runtime ----------------------------------------------------------------
 # python:3.11-slim-bookworm ships libpython3.11, matching the builder's PyO3
 # 3.11 ABI so the embedded interpreter links and imports cleanly.
-FROM python:3.11-slim-bookworm AS runtime
+FROM $PYTHON_IMAGE AS runtime
 
 # CA certificates for outbound TLS to the OpenAI realtime endpoint.
 RUN apt-get update \
@@ -55,12 +61,18 @@ RUN apt-get update \
 
 WORKDIR /app
 
-# Install litellm (with proxy extras) FROM THIS REPO'S SOURCE so
-# `import litellm.proxy.read_model_list` works — it is not on PyPI yet. Copy the
-# package + packaging metadata, then pip install the proxy extra.
-COPY pyproject.toml README.md LICENSE ./
+# Install the proxy extra's dependencies at the versions and hashes in uv.lock,
+# then put litellm itself on PYTHONPATH from this repo's source so
+# `import litellm.proxy.read_model_list` works. Building the litellm wheel here
+# would need maturin and the rust bridge; the gateway does not use the bridge.
+COPY pyproject.toml uv.lock ./
+RUN --mount=from=uvbin,source=/uv,target=/usr/local/bin/uv \
+    uv export --frozen --no-emit-project --no-emit-workspace --no-default-groups \
+        --extra proxy --format requirements.txt -o /tmp/requirements.txt \
+    && pip install --no-cache-dir --require-hashes -r /tmp/requirements.txt \
+    && rm /tmp/requirements.txt
 COPY litellm/ ./litellm/
-RUN pip install --no-cache-dir ".[proxy]"
+ENV PYTHONPATH=/app
 
 # The compiled gateway binary (pure-Rust realtime hot path; Python is load-time
 # only).
@@ -73,7 +85,8 @@ COPY litellm-rust/crates/ai-gateway/config.yaml /app/config.yaml
 # Bind to all interfaces (Render routes to 0.0.0.0:$PORT) and load the model_list
 # from config.yaml via the embedded python config reader.
 ENV HOST=0.0.0.0 \
-    LITELLM_CONFIG_PATH=/app/config.yaml
+    LITELLM_CONFIG_PATH=/app/config.yaml \
+    DISABLE_ADMIN_UI=true
 
 # Drop to a non-root user. The realtime hot path needs no root privileges, so
 # running unprivileged limits blast radius if the process is ever compromised.
