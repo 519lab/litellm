@@ -9,6 +9,8 @@ release a version is based on is the `version` in `pyproject.toml`.
 
 ## [Unreleased]
 
+## [3.1.4] - 2026-12-10
+
 ### Fixed
 - OpenSSF Scorecard recognizes the digest-pinned base images in every Dockerfile, so the seven PinnedDependencies alerts left open after #193 close and the 22 that had been dismissed by hand as false positives no longer need dismissing. Each `FROM` reads an `ARG` whose default is pinned by sha256, which Scorecard v5.1.1 (in the `ossf/scorecard-action` v2.4.1 the workflow pinned) never resolved. The workflow moves to scorecard-action v2.6.0, which runs Scorecard v5.7.0, and the `FROM` lines are written `${NAME}` instead of `$NAME`, the only form v5.7.0 substitutes. The images built are unchanged (#198)
 
