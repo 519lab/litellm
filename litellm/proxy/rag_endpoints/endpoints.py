@@ -9,9 +9,8 @@ Provides:
 import base64
 from typing import Any, Dict, Optional, Tuple
 
-import orjson
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
-from fastapi.responses import ORJSONResponse, StreamingResponse
+from fastapi.responses import StreamingResponse
 
 import litellm
 from litellm._logging import verbose_proxy_logger
@@ -26,6 +25,7 @@ from litellm.proxy.common_utils.http_parsing_utils import (
     _safe_get_request_headers,
     get_form_data,
 )
+from litellm.proxy.common_utils.json_utils import PydanticJSONResponse, json_loads
 from litellm.proxy.vector_store_endpoints.utils import (
     assert_user_can_access_vector_store_id,
 )
@@ -315,7 +315,7 @@ async def parse_rag_ingest_request(
         # Parse JSON from 'request' form field (contains full request body as JSON)
         request_json_str = form_data.get("request")
         if request_json_str:
-            request_data = orjson.loads(request_json_str)
+            request_data = json_loads(request_json_str)
             ingest_options = request_data.get("ingest_options", {})
             file_url = request_data.get("file_url")
             file_id = request_data.get("file_id")
@@ -398,13 +398,13 @@ async def parse_rag_ingest_request(
 @router.post(
     "/v1/rag/ingest",
     dependencies=[Depends(user_api_key_auth)],
-    response_class=ORJSONResponse,
+    response_class=PydanticJSONResponse,
     tags=["rag"],
 )
 @router.post(
     "/rag/ingest",
     dependencies=[Depends(user_api_key_auth)],
-    response_class=ORJSONResponse,
+    response_class=PydanticJSONResponse,
     tags=["rag"],
 )
 async def rag_ingest(
@@ -541,13 +541,13 @@ async def rag_ingest(
 @router.post(
     "/v1/rag/query",
     dependencies=[Depends(user_api_key_auth)],
-    response_class=ORJSONResponse,
+    response_class=PydanticJSONResponse,
     tags=["rag"],
 )
 @router.post(
     "/rag/query",
     dependencies=[Depends(user_api_key_auth)],
-    response_class=ORJSONResponse,
+    response_class=PydanticJSONResponse,
     tags=["rag"],
 )
 async def rag_query(

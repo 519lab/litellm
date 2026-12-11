@@ -1,13 +1,13 @@
 from typing import TYPE_CHECKING, Dict, Optional
 
 from fastapi import APIRouter, Depends, Request, Response
-from fastapi.responses import ORJSONResponse
 
 import litellm
 from litellm.proxy._types import UserAPIKeyAuth
 from litellm.proxy.auth.auth_checks import _can_object_call_model, can_key_call_model
 from litellm.proxy.auth.user_api_key_auth import user_api_key_auth
 from litellm.proxy.common_request_processing import ProxyBaseLLMRequestProcessing
+from litellm.proxy.common_utils.json_utils import PydanticJSONResponse
 from litellm.proxy.common_utils.openai_endpoint_utils import (
     get_custom_llm_provider_from_request_body,
     get_custom_llm_provider_from_request_headers,
@@ -461,13 +461,13 @@ def _maybe_check_permissions(
 @router.post(
     "/v1/vector_stores/{vector_store_id}/files",
     dependencies=[Depends(user_api_key_auth)],
-    response_class=ORJSONResponse,
+    response_class=PydanticJSONResponse,
     tags=["vector_store_files"],
 )
 @router.post(
     "/vector_stores/{vector_store_id}/files",
     dependencies=[Depends(user_api_key_auth)],
-    response_class=ORJSONResponse,
+    response_class=PydanticJSONResponse,
     tags=["vector_store_files"],
 )
 async def vector_store_file_create(
@@ -563,13 +563,13 @@ async def vector_store_file_create(
 @router.get(
     "/v1/vector_stores/{vector_store_id}/files",
     dependencies=[Depends(user_api_key_auth)],
-    response_class=ORJSONResponse,
+    response_class=PydanticJSONResponse,
     tags=["vector_store_files"],
 )
 @router.get(
     "/vector_stores/{vector_store_id}/files",
     dependencies=[Depends(user_api_key_auth)],
-    response_class=ORJSONResponse,
+    response_class=PydanticJSONResponse,
     tags=["vector_store_files"],
 )
 async def vector_store_file_list(
@@ -659,13 +659,13 @@ async def vector_store_file_list(
 @router.get(
     "/v1/vector_stores/{vector_store_id}/files/{file_id}",
     dependencies=[Depends(user_api_key_auth)],
-    response_class=ORJSONResponse,
+    response_class=PydanticJSONResponse,
     tags=["vector_store_files"],
 )
 @router.get(
     "/vector_stores/{vector_store_id}/files/{file_id}",
     dependencies=[Depends(user_api_key_auth)],
-    response_class=ORJSONResponse,
+    response_class=PydanticJSONResponse,
     tags=["vector_store_files"],
 )
 async def vector_store_file_retrieve(
@@ -761,13 +761,13 @@ async def vector_store_file_retrieve(
 @router.get(
     "/v1/vector_stores/{vector_store_id}/files/{file_id}/content",
     dependencies=[Depends(user_api_key_auth)],
-    response_class=ORJSONResponse,
+    response_class=PydanticJSONResponse,
     tags=["vector_store_files"],
 )
 @router.get(
     "/vector_stores/{vector_store_id}/files/{file_id}/content",
     dependencies=[Depends(user_api_key_auth)],
-    response_class=ORJSONResponse,
+    response_class=PydanticJSONResponse,
     tags=["vector_store_files"],
 )
 async def vector_store_file_content(
@@ -863,13 +863,13 @@ async def vector_store_file_content(
 @router.post(
     "/v1/vector_stores/{vector_store_id}/files/{file_id}",
     dependencies=[Depends(user_api_key_auth)],
-    response_class=ORJSONResponse,
+    response_class=PydanticJSONResponse,
     tags=["vector_store_files"],
 )
 @router.post(
     "/vector_stores/{vector_store_id}/files/{file_id}",
     dependencies=[Depends(user_api_key_auth)],
-    response_class=ORJSONResponse,
+    response_class=PydanticJSONResponse,
     tags=["vector_store_files"],
 )
 async def vector_store_file_update(
@@ -965,13 +965,13 @@ async def vector_store_file_update(
 @router.delete(
     "/v1/vector_stores/{vector_store_id}/files/{file_id}",
     dependencies=[Depends(user_api_key_auth)],
-    response_class=ORJSONResponse,
+    response_class=PydanticJSONResponse,
     tags=["vector_store_files"],
 )
 @router.delete(
     "/vector_stores/{vector_store_id}/files/{file_id}",
     dependencies=[Depends(user_api_key_auth)],
-    response_class=ORJSONResponse,
+    response_class=PydanticJSONResponse,
     tags=["vector_store_files"],
 )
 async def vector_store_file_delete(

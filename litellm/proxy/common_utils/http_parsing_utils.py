@@ -2,7 +2,6 @@ import json
 import re
 from typing import Any, Collection, Dict, List, Optional
 
-import orjson
 from fastapi import Request, UploadFile, status
 
 from litellm._logging import verbose_proxy_logger
@@ -11,6 +10,7 @@ from litellm.proxy._types import ProxyException
 from litellm.proxy.common_utils.callback_utils import (
     get_metadata_variable_name_from_kwargs,
 )
+from litellm.proxy.common_utils.json_utils import json_loads
 from litellm.types.router import Deployment
 
 _FORM_CONTENT_TYPES: frozenset[str] = frozenset({"application/x-www-form-urlencoded", "multipart/form-data"})
@@ -90,8 +90,8 @@ async def _read_request_body(request: Optional[Request]) -> Dict:
                 parsed_body = {}
             else:
                 try:
-                    parsed_body = orjson.loads(body)
-                except orjson.JSONDecodeError as e:
+                    parsed_body = json_loads(body)
+                except json.JSONDecodeError as e:
                     # The surrogate-repair fallback below runs two full-body re.sub
                     # passes, which block the event loop on multi-MB malformed bodies.
                     # Above the configured size, skip the repair and raise the 400 now.
@@ -118,7 +118,7 @@ async def _read_request_body(request: Optional[Request]) -> Dict:
                     try:
                         parsed_body = json.loads(body_str)
                     except json.JSONDecodeError:
-                        # If both orjson and json.loads fail, throw a proper error
+                        # If json.loads fails too, throw a proper error
                         verbose_proxy_logger.error(f"Invalid JSON payload received: {str(e)}")
                         raise ProxyException(
                             message=f"Invalid JSON payload: {str(e)}",
@@ -131,7 +131,7 @@ async def _read_request_body(request: Optional[Request]) -> Dict:
         _safe_set_request_parsed_body(request=request, parsed_body=parsed_body)
         return parsed_body
 
-    except (json.JSONDecodeError, orjson.JSONDecodeError, ProxyException) as e:
+    except (json.JSONDecodeError, ProxyException) as e:
         # Re-raise ProxyException as-is
         verbose_proxy_logger.error(f"Invalid JSON payload received: {str(e)}")
         raise
