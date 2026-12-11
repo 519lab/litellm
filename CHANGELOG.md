@@ -9,13 +9,7 @@ release a version is based on is the `version` in `pyproject.toml`.
 
 ## [Unreleased]
 
-### Changed
-- New issues are no longer scored against existing ones and closed automatically as duplicates, nor labeled by keyword. Both came from GitHub workflows inherited from upstream; those and 13 more that only served upstream's branches, releases and issue triage are removed
-
-### Docs
-- `CONTRIBUTING.md` says to open pull requests against `develop` instead of upstream's daily OSS branches
-
-## [3.1.4] - 2026-12-10
+## [3.1.4] - 2026-12-11
 
 ### Fixed
 - The proxy no longer uses orjson, which has unpatched vulnerabilities a request could reach: a crafted JSON key could be read as a different one, including one that authorization checks, and nested arrays could overflow the heap. Request and response JSON now goes through `pydantic_core`. The `ci` group drops its langchain and lunary packages, which no CI test imports and which were the last to install orjson (#205)
@@ -24,6 +18,10 @@ release a version is based on is the `version` in `pyproject.toml`.
 
 ### Docs
 - `CLAUDE.md` is rewritten as the fork's own guide. It drops upstream's customer-name, attribution and paid-proof-of-fix rules, allows a local llama.cpp model for proof of fix when the behavior is not provider-specific, keeps code comments few and on topic instead of banning them, and corrects the remote names, the `build_ui.sh` path and the feature list, which now points at this changelog. It also documents the Rust ai-gateway and its default port, which it shares with the management plane. `CONTRIBUTING.md` names ruff instead of Black as the formatter and no longer claims the agent docs run `poetry run black .` (#202)
+- `CONTRIBUTING.md` says to open pull requests against `develop` instead of upstream's daily OSS branches
+
+### Changed
+- New issues are no longer scored against existing ones and closed automatically as duplicates, nor labeled by keyword. Both came from GitHub workflows inherited from upstream; those and 13 more that only served upstream's branches, releases and issue triage are removed
 
 ## [3.1.3] - 2026-12-09
 
