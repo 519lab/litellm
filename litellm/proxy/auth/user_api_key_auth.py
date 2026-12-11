@@ -12,7 +12,6 @@ import fnmatch
 import re
 import secrets
 
-import orjson
 from datetime import datetime, timezone
 from typing import Any, Dict, NamedTuple, List, Optional, Protocol, Tuple, Union, cast
 
@@ -72,6 +71,7 @@ from litellm.proxy.auth.resolvers import CredentialRef, Principal
 from litellm.proxy.auth.resolvers.store import IdentityStore
 from litellm.proxy.auth.route_checks import RouteChecks
 from litellm.proxy.auth.trusted_proxy_utils import get_trusted_proxy_cidrs
+from litellm.proxy.common_utils.json_utils import json_dumps
 from litellm.proxy.common_utils.cache_coordinator import EventDrivenCacheCoordinator
 from litellm.proxy.common_utils.http_parsing_utils import (
     _read_request_body,
@@ -252,7 +252,7 @@ async def _check_key_model_budget_with_fallback(
         request_data["model"] = fallback_model
         _safe_set_request_parsed_body(request=request, parsed_body=request_data)
         request._json = request_data  # type: ignore[attr-defined]
-        request._body = orjson.dumps(request_data)  # type: ignore[attr-defined]
+        request._body = json_dumps(request_data)  # type: ignore[attr-defined]
         path_params = request.scope.get("path_params")
         if isinstance(path_params, dict) and "model" in path_params:
             path_params["model"] = fallback_model

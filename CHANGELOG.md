@@ -12,6 +12,8 @@ release a version is based on is the `version` in `pyproject.toml`.
 ## [3.1.4] - 2026-12-10
 
 ### Fixed
+- The proxy no longer uses orjson, which has unpatched vulnerabilities a request could reach: a crafted JSON key could be read as a different one, including one that authorization checks, and nested arrays could overflow the heap. Request and response JSON now goes through `pydantic_core`. The `ci` group drops its langchain and lunary packages, which no CI test imports and which were the last to install orjson (#205)
+- The Terraform provider builds with Go 1.26.12 and `golang.org/x/net` 0.64.0, which fix denial-of-service and proxy connection-reuse bugs (#205)
 - OpenSSF Scorecard recognizes the digest-pinned base images in every Dockerfile, so the seven PinnedDependencies alerts left open after #193 close and the 22 that had been dismissed by hand as false positives no longer need dismissing. Each `FROM` reads an `ARG` whose default is pinned by sha256, which Scorecard v5.1.1 (in the `ossf/scorecard-action` v2.4.1 the workflow pinned) never resolved. The workflow moves to scorecard-action v2.6.0, which runs Scorecard v5.7.0, and the `FROM` lines are written `${NAME}` instead of `$NAME`, the only form v5.7.0 substitutes. The images built are unchanged (#198)
 
 ### Docs
