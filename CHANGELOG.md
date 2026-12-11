@@ -9,6 +9,12 @@ release a version is based on is the `version` in `pyproject.toml`.
 
 ## [Unreleased]
 
+### Changed
+- New issues are no longer scored against existing ones and closed automatically as duplicates, nor labeled by keyword. Both came from GitHub workflows inherited from upstream; those and 13 more that only served upstream's branches, releases and issue triage are removed
+
+### Docs
+- `CONTRIBUTING.md` says to open pull requests against `develop` instead of upstream's daily OSS branches
+
 ## [3.1.4] - 2026-12-10
 
 ### Fixed
