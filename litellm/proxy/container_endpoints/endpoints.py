@@ -3,13 +3,13 @@
 from typing import Any, Dict
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
-from fastapi.responses import ORJSONResponse
 
 from litellm._logging import verbose_proxy_logger
 from litellm.proxy._types import *
 from litellm.proxy.auth.user_api_key_auth import UserAPIKeyAuth, user_api_key_auth
 from litellm.proxy.common_request_processing import ProxyBaseLLMRequestProcessing
 from litellm.proxy.common_utils.http_parsing_utils import _read_request_body
+from litellm.proxy.common_utils.json_utils import PydanticJSONResponse
 from litellm.proxy.common_utils.openai_endpoint_utils import (
     get_custom_llm_provider_from_request_body,
     get_custom_llm_provider_from_request_headers,
@@ -28,13 +28,13 @@ router = APIRouter()
 @router.post(
     "/v1/containers",
     dependencies=[Depends(user_api_key_auth)],
-    response_class=ORJSONResponse,
+    response_class=PydanticJSONResponse,
     tags=["containers"],
 )
 @router.post(
     "/containers",
     dependencies=[Depends(user_api_key_auth)],
-    response_class=ORJSONResponse,
+    response_class=PydanticJSONResponse,
     tags=["containers"],
 )
 async def create_container(
@@ -160,13 +160,13 @@ async def create_container(
 @router.get(
     "/v1/containers",
     dependencies=[Depends(user_api_key_auth)],
-    response_class=ORJSONResponse,
+    response_class=PydanticJSONResponse,
     tags=["containers"],
 )
 @router.get(
     "/containers",
     dependencies=[Depends(user_api_key_auth)],
-    response_class=ORJSONResponse,
+    response_class=PydanticJSONResponse,
     tags=["containers"],
 )
 async def list_containers(
@@ -263,13 +263,13 @@ async def list_containers(
 @router.get(
     "/v1/containers/{container_id}",
     dependencies=[Depends(user_api_key_auth)],
-    response_class=ORJSONResponse,
+    response_class=PydanticJSONResponse,
     tags=["containers"],
 )
 @router.get(
     "/containers/{container_id}",
     dependencies=[Depends(user_api_key_auth)],
-    response_class=ORJSONResponse,
+    response_class=PydanticJSONResponse,
     tags=["containers"],
 )
 async def retrieve_container(
@@ -368,13 +368,13 @@ async def retrieve_container(
 @router.delete(
     "/v1/containers/{container_id}",
     dependencies=[Depends(user_api_key_auth)],
-    response_class=ORJSONResponse,
+    response_class=PydanticJSONResponse,
     tags=["containers"],
 )
 @router.delete(
     "/containers/{container_id}",
     dependencies=[Depends(user_api_key_auth)],
-    response_class=ORJSONResponse,
+    response_class=PydanticJSONResponse,
     tags=["containers"],
 )
 async def delete_container(
